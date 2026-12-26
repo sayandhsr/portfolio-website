@@ -1,0 +1,626 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   SAYANDH RAJ PORTFOLIO — DESIGN SYSTEM v3
+   Light (#FFFFFF) is the default for every first visit.
+   Dark (#0B0D0C obsidian · #171A18 graphite · #C6F806 lime) is optional via toggle.
+   One font family: Manrope (400, 500, 600). Sentence case. Min size 14px.
+   ========================================================================== */
+
+:root,
+html[data-theme="light"] {
+  --bg: #FFFFFF;
+  --card: #F1F0EE;
+  --card-2: #E5E4E2;
+  --card-soft: #E6E0F0;
+  --accent: #6F4E37;
+  --accent-hover: #5A3F2C;
+  --on-accent: #FFFFFF;
+  --inverse: #2A1D14;
+  --on-inverse: #FFFFFF;
+  --text: #1F1712;
+  --muted: #5C4E45;
+  --link: #6F4E37;
+
+  --header-scrim: rgba(255, 255, 255, 0.72);
+  --liquid-bg: rgba(255, 255, 255, 0.64);
+  --liquid-highlight: rgba(255, 255, 255, 0.85);
+  --liquid-edge: rgba(31, 23, 18, 0.08);
+  --liquid-shadow: rgba(31, 23, 18, 0.09);
+  --overlay-bg: rgba(31, 23, 18, 0.52);
+  --focus-color: #6F4E37;
+  --error-text: #8E1B1B;
+  --error-bg: rgba(142, 27, 27, 0.08);
+  --success-text: #1F5B3A;
+  --success-bg: rgba(31, 91, 58, 0.08);
+
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  --bg: #0B0D0C;
+  --card: #171A18;
+  --card-2: #222624;
+  --card-soft: #1C2119;
+  --accent: #C6F806;
+  --accent-hover: #D6FF33;
+  --on-accent: #0B0D0C;
+  --inverse: #F5F6F2;
+  --on-inverse: #0B0D0C;
+  --text: #F5F6F2;
+  --muted: #A8B0AB;
+  --link: #C6F806;
+
+  --header-scrim: rgba(18, 21, 19, 0.72);
+  --liquid-bg: rgba(23, 26, 24, 0.68);
+  --liquid-highlight: rgba(255, 255, 255, 0.16);
+  --liquid-edge: rgba(198, 248, 6, 0.12);
+  --liquid-shadow: rgba(0, 0, 0, 0.48);
+  --overlay-bg: rgba(6, 8, 7, 0.78);
+  --focus-color: #C6F806;
+  --error-text: #FF8A84;
+  --error-bg: rgba(180, 42, 42, 0.22);
+  --success-text: #C6F806;
+  --success-bg: rgba(198, 248, 6, 0.14);
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: var(--font-manrope), "Manrope", system-ui, -apple-system, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-manrope), "Manrope", system-ui, -apple-system, sans-serif;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  overflow-x: clip;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+body {
+  margin: 0;
+  min-height: 100svh;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-manrope), "Manrope", system-ui, -apple-system, sans-serif;
+  font-size: 1rem;
+  line-height: 1.65;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 260ms cubic-bezier(0.16, 1, 0.3, 1),
+              color 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+::selection {
+  background-color: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Visible accessible focus ring respecting card tone */
+:where(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--card-focus, var(--focus-color));
+  outline-offset: 3px;
+}
+
+/* Container & Grid: max 1600px, clamp side gutter, 12 desktop / 6 tablet / 1 mobile, gap 16px */
+.site-container {
+  width: 100%;
+  max-width: 1600px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 2.5vw, 40px);
+}
+
+.site-section {
+  padding-block: clamp(44px, 6vw, 80px);
+}
+
+section[id] {
+  scroll-margin-top: 96px;
+}
+
+.bento-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (min-width: 768px) {
+  .bento-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .bento-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+}
+
+/* Typography — one family (Manrope), sentence case, min 14px, safe descenders */
+.t-display {
+  font-size: clamp(3rem, min(7.5vw, 13vh), 8rem);
+  line-height: 1;
+  letter-spacing: -0.035em;
+  font-weight: 600;
+  padding-bottom: 0.1em;
+  text-wrap: balance;
+}
+
+.t-h2 {
+  font-size: clamp(2rem, 4vw, 3.5rem);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  font-weight: 600;
+  padding-bottom: 0.08em;
+  text-wrap: balance;
+}
+
+.t-h3 {
+  font-size: clamp(1.25rem, 1.8vw, 1.75rem);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.t-body-lg {
+  font-size: 1.125rem;
+  line-height: 1.6;
+  font-weight: 400;
+  max-width: 60ch;
+  text-wrap: pretty;
+}
+
+.t-body {
+  font-size: 1rem;
+  line-height: 1.65;
+  font-weight: 400;
+  max-width: 60ch;
+  text-wrap: pretty;
+}
+
+.t-small {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  font-weight: 400;
+}
+
+/* Offset second line of headline */
+.offset-line {
+  display: block;
+}
+
+@media (min-width: 768px) {
+  .offset-line {
+    padding-left: clamp(2rem, 7vw, 6rem);
+  }
+}
+
+/* Card tones — no outlines, no heavy shadows, no divider lines */
+.card-base {
+  border-radius: 16px;
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+  transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1),
+              background-color 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (min-width: 768px) {
+  .card-base {
+    border-radius: 24px;
+    padding: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .card-base {
+    padding: 32px;
+  }
+}
+
+.card-neutral {
+  background-color: var(--card);
+  color: var(--text);
+  --card-focus: var(--focus-color);
+}
+
+.card-neutral-2 {
+  background-color: var(--card-2);
+  color: var(--text);
+  --card-focus: var(--focus-color);
+}
+
+.card-soft {
+  background-color: var(--card-soft);
+  color: var(--text);
+  --card-focus: var(--focus-color);
+}
+
+.card-accent {
+  background-color: var(--accent);
+  color: var(--on-accent);
+  --card-focus: var(--on-accent);
+}
+
+.card-inverse {
+  background-color: var(--inverse);
+  color: var(--on-inverse);
+  --card-focus: var(--on-inverse);
+}
+
+.card-accent .tone-muted {
+  color: color-mix(in srgb, var(--on-accent) 82%, transparent);
+}
+
+.card-inverse .tone-muted {
+  color: color-mix(in srgb, var(--on-inverse) 76%, transparent);
+}
+
+.tone-muted {
+  color: var(--muted);
+}
+
+/* Light/dark hero artwork swap (zero flash, CSS-driven) */
+.hero-art-dark {
+  display: none;
+}
+
+.hero-art-light {
+  display: block;
+}
+
+html[data-theme="dark"] .hero-art-dark {
+  display: block;
+}
+
+html[data-theme="dark"] .hero-art-light {
+  display: none;
+}
+
+/* Button sheen sweep & tactile press */
+.btn-primary,
+.btn-secondary {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding-inline: 24px;
+  border-radius: 999px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-decoration: none;
+  border: 0;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 240ms cubic-bezier(0.16, 1, 0.3, 1),
+              opacity 240ms ease,
+              transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-primary::after,
+.btn-secondary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.24) 50%,
+    transparent 80%
+  );
+  transform: translateX(-120%);
+  transition: transform 620ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.btn-primary:hover::after,
+.btn-secondary:hover::after {
+  transform: translateX(120%);
+}
+
+.btn-primary:active,
+.btn-secondary:active {
+  transform: scale(0.97);
+}
+
+.btn-primary {
+  background-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn-primary:hover {
+  background-color: var(--accent-hover);
+  transform: translateY(-2px);
+}
+
+.btn-secondary {
+  background-color: var(--card-2);
+  color: var(--text);
+}
+
+.btn-secondary:hover {
+  opacity: 0.9;
+  transform: translateY(-2px);
+}
+
+/* 3D specular glare layer driven by pointer position (--glare-x, --glare-y, --glare-o) */
+.card-glare {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.card-glare::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+  opacity: var(--glare-o, 0);
+  background: radial-gradient(
+    420px circle at var(--glare-x, 50%) var(--glare-y, 50%),
+    rgba(255, 255, 255, 0.18),
+    transparent 55%
+  );
+  transition: opacity 280ms ease;
+}
+
+html[data-theme="dark"] .card-glare::before {
+  background: radial-gradient(
+    420px circle at var(--glare-x, 50%) var(--glare-y, 50%),
+    rgba(255, 255, 255, 0.11),
+    transparent 55%
+  );
+}
+
+/* Buttons placed on accent or inverse cards keep high-contrast readable color */
+.card-accent .btn-on-tone {
+  background-color: var(--on-accent);
+  color: var(--accent);
+}
+
+.card-inverse .btn-on-tone {
+  background-color: var(--on-inverse);
+  color: var(--inverse);
+}
+
+.pill-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.3;
+  background-color: var(--card-2);
+  color: var(--text);
+  max-width: 100%;
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+              background-color 220ms ease,
+              color 220ms ease;
+}
+
+.pill-tag:hover {
+  transform: translateY(-2px);
+  background-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.card-accent .pill-tag {
+  background-color: color-mix(in srgb, var(--on-accent) 16%, transparent);
+  color: var(--on-accent);
+}
+
+.card-inverse .pill-tag {
+  background-color: color-mix(in srgb, var(--on-inverse) 12%, transparent);
+  color: var(--on-inverse);
+}
+
+/* Project card cover zoom + living ambient Ken Burns drift (abstract artwork only) */
+@keyframes art-breathe-a {
+  0%   { transform: scale(1.04) translate3d(0%, 0%, 0); }
+  50%  { transform: scale(1.11) translate3d(-1.5%, -1.2%, 0); }
+  100% { transform: scale(1.05) translate3d(1.2%, 0.8%, 0); }
+}
+
+@keyframes art-breathe-b {
+  0%   { transform: scale(1.05) translate3d(1%, -0.8%, 0); }
+  50%  { transform: scale(1.12) translate3d(-1.2%, 1.4%, 0); }
+  100% { transform: scale(1.04) translate3d(-0.6%, -0.5%, 0); }
+}
+
+@keyframes art-float-soft {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50%      { transform: translateY(-6px) rotate(1deg); }
+}
+
+.art-ambient-a {
+  animation: art-breathe-a 16s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.art-ambient-b {
+  animation: art-breathe-b 19s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.project-card:nth-child(even) .project-cover-img {
+  animation-name: art-breathe-b;
+  animation-duration: 18s;
+  animation-delay: -6s;
+}
+
+.project-card:nth-child(3n) .project-cover-img {
+  animation-duration: 21s;
+  animation-delay: -3s;
+}
+
+.badge-float-0 { animation: art-float-soft 5.4s ease-in-out infinite; }
+.badge-float-1 { animation: art-float-soft 6.2s ease-in-out 0.9s infinite; }
+.badge-float-2 { animation: art-float-soft 5.8s ease-in-out 1.7s infinite; }
+
+.cover-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.22) 50%,
+    transparent 76%
+  );
+  transform: translateX(-130%);
+  transition: transform 780ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.project-card:hover .cover-sheen::after,
+.project-card:focus-within .cover-sheen::after {
+  transform: translateX(130%);
+}
+
+.project-cover-img {
+  transition: transform 620ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.project-card:hover .project-cover-img,
+.project-card:focus-within .project-cover-img {
+  transform: scale(1.09);
+}
+
+/* Subtle horizontal marquee for skills strip (pausable) */
+@keyframes marquee-slide {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  gap: 16px;
+  animation: marquee-slide 34s linear infinite;
+}
+
+.marquee-wrap:hover .marquee-track,
+.marquee-wrap:focus-within .marquee-track {
+  animation-play-state: paused;
+}
+
+/* Focus card subtle expand on desktop hover */
+@media (min-width: 1024px) {
+  .focus-row:hover .focus-card:not(:hover) {
+    opacity: 0.82;
+  }
+  .focus-card:hover {
+    transform: translateY(-4px);
+  }
+  .project-grid:hover .project-card:not(:hover) {
+    opacity: 0.8;
+  }
+}
+
+/* iOS-inspired Liquid Glass surfaces (theme-aware, crisp readable text) */
+.liquid-glass {
+  background-color: var(--liquid-bg);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  box-shadow:
+    inset 0 1px 0 var(--liquid-highlight),
+    inset 0 -1px 0 var(--liquid-edge),
+    0 10px 30px var(--liquid-shadow);
+}
+
+.liquid-card {
+  box-shadow:
+    inset 0 1px 0 var(--liquid-highlight),
+    0 8px 26px var(--liquid-shadow);
+}
+
+@keyframes liquid-refract {
+  0%   { transform: translate3d(-120%, -10%, 0) rotate(12deg); }
+  100% { transform: translate3d(220%, 10%, 0) rotate(12deg); }
+}
+
+.liquid-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.liquid-sheen::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  left: 0;
+  width: 38%;
+  height: 140%;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.14),
+    transparent
+  );
+  animation: liquid-refract 9.5s ease-in-out infinite;
+}
+
+html[data-theme="dark"] .liquid-sheen::after {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.08),
+    transparent
+  );
+}
+
+/* 5-second slideshow progress bar */
+@keyframes slide-progress-5s {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.slide-progress-bar {
+  transform-origin: left center;
+  animation: slide-progress-5s 5s linear forwards;
+}
+
+/* Respect reduced motion automatically */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 140ms !important;
+  }
+  .marquee-track {
+    animation: none;
+  }
+}
