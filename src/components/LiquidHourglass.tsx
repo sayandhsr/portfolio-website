@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 interface LiquidHourglassProps {
   /** Current Asia/Kolkata time string formatted HH:MM:SS */
@@ -13,13 +13,19 @@ interface LiquidHourglassProps {
   isDark: boolean;
 }
 
-interface SplashParticle {
+interface Pt {
+  x: number;
+  y: number;
+}
+
+interface SplashDrop {
   x: number;
   y: number;
   vx: number;
   vy: number;
   r: number;
   life: number;
+  bulb: 0 | 1;
 }
 
 function parseHourSeconds(timeLabel: string): number {
@@ -30,37 +36,205 @@ function parseHourSeconds(timeLabel: string): number {
 }
 
 /**
- * Conical volume-to-height helpers so total visible water (top + bottom)
- * always appears constant as minutes pass across the hour.
+ * Samples a smooth closed polygon for either the upper (0) or lower (1) hourglass bulb
+ * inside a 100x160 logical canvas coordinate space (center X = 50, neck Y = 80).
  */
-function volumeToHeightFromNeck(v: number): number {
-  return Math.pow(Math.min(1, Math.max(0, v)), 1 / 1.62);
+function buildBulbPolygon(bulb: 0 | 1): Pt[] {
+  const pts: Pt[] = [];
+  const halfSteps = 22;
+  const neckY = bulb === 0 ? 77 : 83;
+  const endY = bulb === 0 ? 15 : 145;
+  const dir = bulb === 0 ? -1 : 1;
+  const height = Math.abs(endY - neckY);
+  const neckHalfW = 4.2;
+  const bulbMaxHalfW = 34;
+
+  // Right contour: neck -> wide flat base
+  for (let i = 0; i <= halfSteps; i++) {
+    const t = i / halfSteps;
+    const y = neckY + dir * t * height;
+    // Smooth graceful hourglass curve: narrow waist flaring smoothly to rounded shoulder
+    const curve = Math.pow(Math.sin(Math.min(1, t * 1.12) * (Math.PI / 2)), 0.78);
+    const halfW = neckHalfW + (bulbMaxHalfW - neckHalfW) * curve;
+    pts.push({ x: 50 + halfW, y });
+  }
+  // Left contour: wide flat base -> neck
+  for (let i = halfSteps; i >= 0; i--) {
+    const t = i / halfSteps;
+    const y = neckY + dir * t * height;
+    const curve = Math.pow(Math.sin(Math.min(1, t * 1.12) * (Math.PI / 2)), 0.78);
+    const halfW = neckHalfW + (bulbMaxHalfW - neckHalfW) * curve;
+    pts.push({ x: 50 - halfW, y });
+  }
+  return pts;
 }
 
-function volumeToHeightFromBase(v: number): number {
-  return 1 - Math.pow(1 - Math.min(1, Math.max(0, v)), 1 / 1.62);
-}
-
-function makeTeardropPath(cx: number, cy: number, r: number, dir: 1 | -1): string {
-  const tipY = cy - dir * r * 1.65;
-  const baseY = cy + dir * r;
-  return [
-    `M ${cx.toFixed(2)} ${tipY.toFixed(2)}`,
-    `C ${(cx + r * 0.95).toFixed(2)} ${(cy - dir * r * 0.35).toFixed(2)} ${(cx + r).toFixed(2)} ${(cy + dir * r * 0.55).toFixed(2)} ${cx.toFixed(2)} ${baseY.toFixed(2)}`,
-    `C ${(cx - r).toFixed(2)} ${(cy + dir * r * 0.55).toFixed(2)} ${(cx - r * 0.95).toFixed(2)} ${(cy - dir * r * 0.35).toFixed(2)} ${cx.toFixed(2)} ${tipY.toFixed(2)}`,
-    "Z",
-  ].join(" ");
+function polygonArea(poly: Pt[]): number {
+  let sum = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i];
+    const b = poly[(i + 1) % poly.length];
+    sum += a.x * b.y - b.x * a.y;
+  }
+  return Math.abs(sum) * 0.5;
 }
 
 /**
- * Lively, watery, opaque-black liquid hourglass:
- * - High-sensitivity gyro calibration: a small phone/mouse tilt produces a bold dramatic slant.
- * - Real multi-node coupled water wave simulation: sloshes, overshoots, bounces off glass walls,
- *   and flicks micro splash droplets when jolted or tilted quickly (NOT honey!).
- * - Glass NEVER rotates on screen — only the water, waves, splashes, and single teardrop move.
- * - Conserved constant volume draining minute-by-minute (resets every hour at :00:00).
- * - When physically flipped upside down, water smoothly inverts to the opposite wall, drops fall
- *   toward Earth, and time counts `-1 sec`, `-2 sec`, ... underneath.
+ * Clips a convex/near-convex polygon against the half-plane { p : dot(p, g) >= threshold }
+ * using Sutherland-Hodgman so exact water volume works at EVERY angle 0° -> 360° (no tan(90°) blowup!).
+ */
+function clipHalfPlane(poly: Pt[], gx: number, gy: number, threshold: number): Pt[] {
+  const out: Pt[] = [];
+  const n = poly.length;
+  for (let i = 0; i < n; i++) {
+    const curr = poly[i];
+    const next = poly[(i + 1) % n];
+    const dc = curr.x * gx + curr.y * gy - threshold;
+    const dn = next.x * gx + next.y * gy - threshold;
+    const cIn = dc >= 0;
+    const nIn = dn >= 0;
+
+    if (cIn && nIn) {
+      out.push(next);
+    } else if (cIn && !nIn) {
+      const denom = dc - dn;
+      const t = Math.abs(denom) > 1e-6 ? dc / denom : 0;
+      out.push({ x: curr.x + (next.x - curr.x) * t, y: curr.y + (next.y - curr.y) * t });
+    } else if (!cIn && nIn) {
+      const denom = dc - dn;
+      const t = Math.abs(denom) > 1e-6 ? dc / denom : 0;
+      out.push({ x: curr.x + (next.x - curr.x) * t, y: curr.y + (next.y - curr.y) * t });
+      out.push(next);
+    }
+  }
+  return out;
+}
+
+/**
+ * Binary searches the exact signed level along gravity vector `(gx, gy)` where
+ * the submerged bulb area equals `volumeFraction * totalArea`.
+ */
+function findWaterLevel(
+  poly: Pt[],
+  totalArea: number,
+  gx: number,
+  gy: number,
+  volumeFraction: number
+): number {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let i = 0; i < poly.length; i++) {
+    const proj = poly[i].x * gx + poly[i].y * gy;
+    if (proj < lo) lo = proj;
+    if (proj > hi) hi = proj;
+  }
+  const target = Math.min(1, Math.max(0, volumeFraction)) * totalArea;
+  let a = lo;
+  let b = hi;
+  for (let iter = 0; iter < 15; iter++) {
+    const mid = (a + b) * 0.5;
+    const area = polygonArea(clipHalfPlane(poly, gx, gy, mid));
+    // Higher threshold => smaller submerged region
+    if (area > target) a = mid;
+    else b = mid;
+  }
+  return (a + b) * 0.5;
+}
+
+/**
+ * Finds the exact left/right intersection points of the flat gravity line dot(p, g) = level
+ * with the bulb polygon so waves attach cleanly from glass wall to glass wall at ANY angle.
+ */
+function findSurfaceSpan(
+  poly: Pt[],
+  gx: number,
+  gy: number,
+  tx: number,
+  ty: number,
+  level: number
+): { start: Pt; end: Pt } | null {
+  const hits: { pt: Pt; proj: number }[] = [];
+  const n = poly.length;
+  for (let i = 0; i < n; i++) {
+    const a = poly[i];
+    const b = poly[(i + 1) % n];
+    const da = a.x * gx + a.y * gy - level;
+    const db = b.x * gx + b.y * gy - level;
+    if ((da >= 0 && db < 0) || (da < 0 && db >= 0)) {
+      const denom = da - db;
+      const t = Math.abs(denom) > 1e-6 ? da / denom : 0;
+      const pt = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      hits.push({ pt, proj: pt.x * tx + pt.y * ty });
+    }
+  }
+  if (hits.length < 2) return null;
+  hits.sort((u, v) => u.proj - v.proj);
+  return { start: hits[0].pt, end: hits[hits.length - 1].pt };
+}
+
+function drawClosedPoly(ctx: CanvasRenderingContext2D, pts: Pt[]) {
+  if (pts.length === 0) return;
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+  ctx.closePath();
+}
+
+function drawTeardrop(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  gx: number,
+  gy: number
+) {
+  const tx = -gy;
+  const ty = gx;
+  const tailX = x - gx * r * 1.9;
+  const tailY = y - gy * r * 1.9;
+  const frontX = x + gx * r;
+  const frontY = y + gy * r;
+  const c1x = x - gx * r * 0.25 + tx * r * 1.05;
+  const c1y = y - gy * r * 0.25 + ty * r * 1.05;
+  const c2x = x + gx * r * 0.72 + tx * r * 0.92;
+  const c2y = y + gy * r * 0.72 + ty * r * 0.92;
+  const c3x = x + gx * r * 0.72 - tx * r * 0.92;
+  const c3y = y + gy * r * 0.72 - ty * r * 0.92;
+  const c4x = x - gx * r * 0.25 - tx * r * 1.05;
+  const c4y = y - gy * r * 0.25 - ty * r * 1.05;
+
+  ctx.beginPath();
+  ctx.moveTo(tailX, tailY);
+  ctx.bezierCurveTo(c1x, c1y, c2x, c2y, frontX, frontY);
+  ctx.bezierCurveTo(c3x, c3y, c4x, c4y, tailX, tailY);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function shortestAngleDiffDeg(from: number, to: number): number {
+  let d = ((to - from + 540) % 360) - 180;
+  if (d < -180) d += 360;
+  return d;
+}
+
+const TOP_POLY = buildBulbPolygon(0);
+const BOT_POLY = buildBulbPolygon(1);
+const TOP_AREA = polygonArea(TOP_POLY);
+const BOT_AREA = polygonArea(BOT_POLY);
+
+/**
+ * Full 360° real-time HiDPI Canvas 2D Water Hourglass:
+ * - Stationary glass; ONLY the opaque black water, coupled waves, splash droplets,
+ *   and hero falling hourglass teardrop move.
+ * - True Sutherland-Hodgman half-plane gravity clip: accurate flat water level at
+ *   0°, 15°, 45°, 90° sideways, and 180° upside down with ZERO tan(90°) distortion
+ *   and 100% conserved liquid volume (vTop + vBot = 1.00).
+ * - Low-viscosity 16-node water wave solver with wall bounce, slosh overshoot, and
+ *   ballistic splash droplets on tilts, shakes, or quick mouse flicks.
+ * - Always-visible hero teardrop swelling at the neck every 1.35s, accelerating along
+ *   real gravity, landing with a real wave ripple + tiny crown splash.
+ * - High-sensitivity gyro calibration (2.4x gain for small everyday tilts) + responsive
+ *   PC mouse tilt/flick velocity. Zero tap button, zero flicker.
  */
 export function LiquidHourglass({
   timeLabel,
@@ -68,33 +242,27 @@ export function LiquidHourglass({
   muted,
   isDark,
 }: LiquidHourglassProps) {
-  const rawId = useId();
-  const safeId = rawId.replace(/[^a-zA-Z0-9_-]/g, "");
-  const topClipId = `hg-top-${safeId}`;
-  const botClipId = `hg-bot-${safeId}`;
-
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isReversed, setIsReversed] = useState(false);
   const [reverseSec, setReverseSec] = useState(0);
-
-  const topLiquidRef = useRef<SVGPathElement>(null);
-  const botLiquidRef = useRef<SVGPathElement>(null);
-  const topMeniscusRef = useRef<SVGPathElement>(null);
-  const botMeniscusRef = useRef<SVGPathElement>(null);
-  const dropRef = useRef<SVGPathElement>(null);
-  const splashRefs = useRef<(SVGCircleElement | null)[]>([null, null, null, null, null, null]);
 
   const baseSecRef = useRef(0);
   const reversedRef = useRef(false);
   const reverseSecRef = useRef(0);
-  const targetTiltRef = useRef(0);
-  const impulseRef = useRef(0);
+  const targetAngleRef = useRef(0); // continuous degrees: 0 = down, +90 = right, 180 = up, -90 = left
+  const sloshKickRef = useRef(0);
   const hasRealGyroRef = useRef(false);
+
+  const themeRef = useRef({ ink, isDark });
+  useEffect(() => {
+    themeRef.current = { ink, isDark };
+  }, [ink, isDark]);
 
   useEffect(() => {
     baseSecRef.current = parseHourSeconds(timeLabel);
   }, [timeLabel]);
 
-  // Negative countdown (-1 sec, -2 sec, ...) while physically flipped upside down
+  // Negative countdown (-1 sec, -2 sec, ...) while physically inverted past 110°
   useEffect(() => {
     if (!isReversed) return;
     const timer = window.setInterval(() => {
@@ -104,72 +272,46 @@ export function LiquidHourglass({
     return () => window.clearInterval(timer);
   }, [isReversed]);
 
-  // High-sensitivity gyro sensor + always-responsive mouse velocity on laptops/PCs
+  // High-sensitivity gyro (mobile/tablet) + responsive mouse tilt/flick (laptop/PC)
   useEffect(() => {
-    let smoothGamma = 0;
-    let prevGamma = 0;
-    let smoothBeta = 45;
-    let pendingFlip: boolean | null = null;
-    let pendingSince = 0;
-    let prevMouseX: number | null = null;
     let permissionAsked = false;
+    let prevAngle = 0;
+    let prevMouseX: number | null = null;
+    let prevMouseY: number | null = null;
 
-    const commitFlip = (next: boolean) => {
-      if (reversedRef.current !== next) {
-        reversedRef.current = next;
-        reverseSecRef.current = 0;
-        setReverseSec(0);
-        setIsReversed(next);
-        // Big watery splash impulse when flipped
-        impulseRef.current += next ? 10 : -10;
-      }
-    };
-
+    // 1. Hardware gyro (`deviceorientation`) mapped continuously to full 360° gravity angle!
     const onOrientation = (e: DeviceOrientationEvent) => {
-      if (typeof e.gamma === "number" && Math.abs(e.gamma) > 0.05) {
-        hasRealGyroRef.current = true;
+      if (typeof e.gamma !== "number" || typeof e.beta !== "number") return;
+      if (Math.abs(e.gamma) < 0.05 && Math.abs(e.beta) < 0.05) return;
+      hasRealGyroRef.current = true;
+
+      // Compute real-world gravity projection onto screen (x, y) from beta & gamma (degrees)
+      const bRad = (e.beta * Math.PI) / 180;
+      const gRad = (e.gamma * Math.PI) / 180;
+      const rawGx = Math.sin(gRad);
+      const rawGy = Math.sin(bRad) * Math.cos(gRad);
+
+      let deg = (Math.atan2(rawGx, rawGy) * 180) / Math.PI; // 0 = upright down, ±90 = side, ±180 = upside down
+
+      // High sensitivity amplification for everyday small tilts around upright / inverted
+      // so a gentle 8°-15° tilt feels dramatic like lively water!
+      if (Math.abs(deg) < 38) {
+        deg = Math.max(-58, Math.min(58, deg * 2.3));
+      } else if (Math.abs(deg) > 142) {
+        const delta = deg > 0 ? deg - 180 : deg + 180;
+        deg = (deg > 0 ? 180 : -180) + Math.max(-58, Math.min(58, delta * 2.3));
       }
 
-      if (typeof e.gamma === "number" && hasRealGyroRef.current) {
-        // High sensitivity: a gentle ±15° tilt pushes the water close to full ±34° slant!
-        const rawG = Math.max(-45, Math.min(45, e.gamma));
-        smoothGamma += (rawG - smoothGamma) * 0.36;
-        const cleanG = Math.abs(smoothGamma) < 0.7 ? 0 : smoothGamma;
-        targetTiltRef.current = Math.max(-36, Math.min(36, cleanG * 1.9));
-
-        const dGamma = rawG - prevGamma;
-        prevGamma = rawG;
-        if (Math.abs(dGamma) > 0.8) {
-          impulseRef.current += Math.max(-12, Math.min(12, dGamma * 0.85));
-        }
+      const dAng = shortestAngleDiffDeg(prevAngle, deg);
+      prevAngle = deg;
+      if (Math.abs(dAng) > 0.6) {
+        sloshKickRef.current += Math.max(-18, Math.min(18, dAng * 0.95));
       }
 
-      if (typeof e.beta === "number" && hasRealGyroRef.current) {
-        smoothBeta += (e.beta - smoothBeta) * 0.16;
-
-        let desired: boolean | null = null;
-        if (smoothBeta < -42 || Math.abs(smoothBeta) > 132) {
-          desired = true;
-        } else if (smoothBeta > 15 && smoothBeta < 98) {
-          desired = false;
-        }
-
-        if (desired !== null && desired !== reversedRef.current) {
-          const now = performance.now();
-          if (pendingFlip !== desired) {
-            pendingFlip = desired;
-            pendingSince = now;
-          } else if (now - pendingSince >= 480) {
-            commitFlip(desired);
-            pendingFlip = null;
-          }
-        } else {
-          pendingFlip = null;
-        }
-      }
+      targetAngleRef.current = deg;
     };
 
-    // Silent one-time iOS 13+ permission request on first touch/click anywhere on the page
+    // 2. Silent one-time iOS 13+ sensor permission on first normal interaction anywhere on page
     const maybeRequestPermission = () => {
       if (permissionAsked) return;
       permissionAsked = true;
@@ -181,25 +323,34 @@ export function LiquidHourglass({
       }
     };
 
-    // Always responsive mouse tilt + velocity splash impulse on desktop/laptops
+    // 3. Always-active laptop/desktop mouse calibration:
+    //    - Horizontal position controls dramatic tilt (-78° .. +78°; edges nearly sideways!)
+    //    - Fast horizontal/vertical mouse flicks inject lively wave & splash impulses!
     const onPointerMove = (e: PointerEvent) => {
       if (e.pointerType === "touch") return;
-      const nx = e.clientX / Math.max(1, window.innerWidth) - 0.5;
-      // High-sensitivity slant: small cursor drift gives strong dramatic tilt
-      targetTiltRef.current = Math.max(-34, Math.min(34, nx * 68));
+      const nx = e.clientX / Math.max(1, window.innerWidth) - 0.5; // -0.5 .. +0.5
+      // Strong responsive sensitivity: gentle shift -> big water slant
+      const mouseAngle = Math.max(-88, Math.min(88, nx * 155));
+      if (!hasRealGyroRef.current) {
+        targetAngleRef.current = mouseAngle;
+      }
 
-      if (prevMouseX !== null) {
+      if (prevMouseX !== null && prevMouseY !== null) {
         const vx = e.clientX - prevMouseX;
-        if (Math.abs(vx) > 2) {
-          impulseRef.current += Math.max(-10, Math.min(10, vx * 0.24));
+        const vy = e.clientY - prevMouseY;
+        const speed = Math.hypot(vx, vy);
+        if (speed > 2.5) {
+          sloshKickRef.current += Math.max(-20, Math.min(20, vx * 0.42));
         }
       }
       prevMouseX = e.clientX;
+      prevMouseY = e.clientY;
     };
 
     const onLeave = () => {
       prevMouseX = null;
-      if (!hasRealGyroRef.current) targetTiltRef.current = 0;
+      prevMouseY = null;
+      if (!hasRealGyroRef.current) targetAngleRef.current = 0;
     };
 
     window.addEventListener("deviceorientation", onOrientation);
@@ -215,225 +366,391 @@ export function LiquidHourglass({
     };
   }, []);
 
-  // Lively 60fps coupled water wave physics + splash droplets
+  // Main 60fps HiDPI Canvas simulation loop
   useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let tilt = 0;
-    let tiltVel = 0;
-    let gravBlend = 0;
+    const W = 100;
+    const H = 160;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // 16-node low-viscosity 1D coupled water wave arrays per bulb
+    const N = 16;
+    const hTop = new Float32Array(N);
+    const vTop = new Float32Array(N);
+    const hBot = new Float32Array(N);
+    const vBot = new Float32Array(N);
+
+    const splashes: SplashDrop[] = [];
+    const MAX_SPLASH = 18;
+
+    let angleDeg = 0;
+    let angleVel = 0;
+    let pendingFlip: boolean | null = null;
+    let pendingSince = 0;
+    let dropLastCycle = -1;
+    let dropImpactDone = false;
     let rafId = 0;
     const start = performance.now();
+    const dropPeriod = 1.35; // rhythmic unmistakable hourglass drip every 1.35s
 
-    // 7-node 1D spring-coupled surface wave heights & velocities for real splashy water!
-    const N = 7;
-    const waveH = new Float32Array(N);
-    const waveV = new Float32Array(N);
-
-    // 6 reusable micro splash droplets (3 top bulb, 3 bottom bulb)
-    const splashes: SplashParticle[] = Array.from({ length: 6 }, () => ({
-      x: 32,
-      y: 30,
-      vx: 0,
-      vy: 0,
-      r: 1.4,
-      life: 0,
-    }));
-    let splashCooldown = 0;
-
-    const bulbH = 38;
-    const dropCycleSec = 1.8;
-
-    const buildSurface = (
-      surfaceY: number,
-      slope: number,
-      phase: number,
-      ampBase: number,
-      sign: number
-    ): { fillPath: string; meniscusPath: string; fillEndY: number } => {
-      const xs = [6, 15, 24, 32, 40, 49, 58];
-      const ys = xs.map((_, i) => {
-        const u = (i / (N - 1)) * 2 - 1; // -1 .. +1
-        const ripple =
-          Math.sin(phase * 3.1 + i * 1.15) * ampBase +
-          Math.cos(phase * 4.4 - i * 0.9) * (ampBase * 0.5);
-        return surfaceY + u * slope + waveH[i] * sign + ripple;
-      });
-
-      let m = `M 2 ${ys[0].toFixed(2)}`;
-      for (let i = 0; i < N - 1; i++) {
-        const midX = (xs[i] + xs[i + 1]) / 2;
-        const midY = (ys[i] + ys[i + 1]) / 2;
-        m += ` Q ${xs[i].toFixed(1)} ${ys[i].toFixed(2)} ${midX.toFixed(1)} ${midY.toFixed(2)}`;
+    const spawnSplash = (
+      x: number,
+      y: number,
+      gx: number,
+      gy: number,
+      tx: number,
+      ty: number,
+      strength: number,
+      bulb: 0 | 1,
+      count: number
+    ) => {
+      for (let i = 0; i < count; i++) {
+        if (splashes.length >= MAX_SPLASH) splashes.shift();
+        const spread = (Math.random() - 0.5) * 3.2;
+        const up = (1.6 + Math.random() * 2.4) * Math.min(1.8, Math.max(0.55, strength));
+        splashes.push({
+          x: x + (Math.random() - 0.5) * 6,
+          y: y - gy * 1.5,
+          vx: tx * spread - gx * up,
+          vy: ty * spread - gy * up,
+          r: 1.15 + Math.random() * 1.45,
+          life: 1.0,
+          bulb,
+        });
       }
-      m += ` L 62 ${ys[N - 1].toFixed(2)}`;
+    };
 
-      const fillEndY = sign >= 0 ? 50 : 98;
-      return {
-        fillPath: `${m} L 62 ${fillEndY} L 2 ${fillEndY} Z`,
-        meniscusPath: m,
-        fillEndY,
-      };
+    const injectRipple = (arrV: Float32Array, normPos: number, force: number) => {
+      const idx = Math.min(N - 1, Math.max(0, Math.round(normPos * (N - 1))));
+      arrV[idx] += force;
+      if (idx > 0) arrV[idx - 1] += force * 0.55;
+      if (idx < N - 1) arrV[idx + 1] += force * 0.55;
+    };
+
+    const stepWaves = (arrH: Float32Array, arrV: Float32Array, sloshDrive: number) => {
+      // Push opposite ends hard when glass tilts/jerks -> real wall-to-wall water waves!
+      arrV[0] -= sloshDrive;
+      arrV[1] -= sloshDrive * 0.72;
+      arrV[2] -= sloshDrive * 0.38;
+      arrV[N - 3] += sloshDrive * 0.38;
+      arrV[N - 2] += sloshDrive * 0.72;
+      arrV[N - 1] += sloshDrive;
+
+      const tmp = new Float32Array(N);
+      for (let i = 0; i < N; i++) {
+        const left = i > 0 ? arrH[i - 1] : arrH[i];
+        const right = i < N - 1 ? arrH[i + 1] : arrH[i];
+        // Low-viscosity water: brisk restoring force, lively wave coupling, light damping!
+        const restoring = -arrH[i] * 0.24;
+        const spread = (left + right - 2 * arrH[i]) * 0.34;
+        tmp[i] = (arrV[i] + restoring + spread) * 0.945;
+      }
+      for (let i = 0; i < N; i++) {
+        arrV[i] = Math.max(-18, Math.min(18, tmp[i]));
+        arrH[i] = Math.max(-13, Math.min(13, arrH[i] + arrV[i]));
+      }
+    };
+
+    const renderBulbLiquid = (
+      poly: Pt[],
+      totalArea: number,
+      vol: number,
+      gx: number,
+      gy: number,
+      tx: number,
+      ty: number,
+      arrH: Float32Array,
+      phase: number,
+      bulbIdx: 0 | 1,
+      liquidColor: string,
+      meniscusColor: string
+    ): { level: number; span: { start: Pt; end: Pt } | null } => {
+      const level = findWaterLevel(poly, totalArea, gx, gy, vol);
+      const span = findSurfaceSpan(poly, gx, gy, tx, ty, level);
+      const baseClip = clipHalfPlane(poly, gx, gy, level);
+
+      ctx.save();
+      drawClosedPoly(ctx, poly);
+      ctx.clip();
+
+      if (span && !reduced) {
+        const sx = span.end.x - span.start.x;
+        const sy = span.end.y - span.start.y;
+        const len = Math.hypot(sx, sy);
+
+        if (len > 4) {
+          // Draw solid opaque black water body using wave-displaced top surface + deep submerged box
+          ctx.beginPath();
+          const wavePts: Pt[] = [];
+          for (let i = 0; i < N; i++) {
+            const u = i / (N - 1);
+            const px = span.start.x + sx * u;
+            const py = span.start.y + sy * u;
+            const gentle =
+              Math.sin(phase * 3.8 + u * 6.5) * 0.95 +
+              Math.cos(phase * 5.2 - u * 4.2) * 0.5;
+            const disp = arrH[i] * 0.95 + gentle;
+            // Displace perpendicular to water surface (along -g = upward from surface!)
+            const wx = px - gx * disp;
+            const wy = py - gy * disp;
+            wavePts.push({ x: wx, y: wy });
+            if (i === 0) ctx.moveTo(wx, wy);
+            else {
+              const prev = wavePts[i - 1];
+              ctx.quadraticCurveTo(prev.x, prev.y, (prev.x + wx) * 0.5, (prev.y + wy) * 0.5);
+            }
+          }
+          const lastW = wavePts[N - 1];
+          ctx.lineTo(lastW.x, lastW.y);
+          // Extend deep along gravity vector +g so the entire submerged cavity fills solidly
+          ctx.lineTo(lastW.x + gx * 140, lastW.y + gy * 140);
+          ctx.lineTo(wavePts[0].x + gx * 140, wavePts[0].y + gy * 140);
+          ctx.closePath();
+
+          ctx.fillStyle = liquidColor;
+          ctx.fill();
+
+          // Crisp glossy white meniscus specular line right along the water crest
+          ctx.beginPath();
+          ctx.moveTo(wavePts[0].x, wavePts[0].y);
+          for (let i = 1; i < N; i++) {
+            const prev = wavePts[i - 1];
+            ctx.quadraticCurveTo(prev.x, prev.y, (prev.x + wavePts[i].x) * 0.5, (prev.y + wavePts[i].y) * 0.5);
+          }
+          ctx.lineTo(lastW.x, lastW.y);
+          ctx.strokeStyle = meniscusColor;
+          ctx.lineWidth = 1.65;
+          ctx.stroke();
+        } else if (baseClip.length >= 3) {
+          drawClosedPoly(ctx, baseClip);
+          ctx.fillStyle = liquidColor;
+          ctx.fill();
+        }
+      } else if (baseClip.length >= 3) {
+        drawClosedPoly(ctx, baseClip);
+        ctx.fillStyle = liquidColor;
+        ctx.fill();
+      }
+
+      // Draw splash particles belonging to this bulb
+      ctx.fillStyle = liquidColor;
+      for (let i = 0; i < splashes.length; i++) {
+        const sp = splashes[i];
+        if (sp.bulb !== bulbIdx || sp.life <= 0) continue;
+        ctx.globalAlpha = Math.max(0, sp.life);
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+      return { level, span };
     };
 
     const tick = (now: number) => {
       const t = (now - start) / 1000;
-      const reversed = reversedRef.current;
+      const { ink: curInk, isDark: curDark } = themeRef.current;
 
-      // Consume pending kinetic impulse from fast tilts / mouse flicks
-      const imp = impulseRef.current;
-      impulseRef.current *= 0.55;
+      // Consume impulse from fast tilts / mouse flicks
+      const kick = sloshKickRef.current;
+      sloshKickRef.current *= 0.45;
 
+      // Smooth bouncy angle spring wrapping cleanly through 360°
       if (reduced) {
-        tilt = targetTiltRef.current;
-        gravBlend = reversed ? 1 : 0;
+        angleDeg = targetAngleRef.current;
       } else {
-        // Light, snappy water tilt spring: fast response, lively overshoot & wobble!
-        const force = (targetTiltRef.current - tilt) * 0.145 + imp * 0.25;
-        tiltVel = (tiltVel + force) * 0.9;
-        tilt += tiltVel;
-        tilt = Math.max(-44, Math.min(44, tilt));
-
-        // Inject real slosh waves into the coupled 1D water surface nodes
-        const wallPush = (tiltVel * 0.55 + imp * 0.35);
-        waveV[0] -= wallPush;
-        waveV[1] -= wallPush * 0.55;
-        waveV[N - 2] += wallPush * 0.55;
-        waveV[N - 1] += wallPush;
-
-        // Solve coupled spring wave propagation (light water damping = bouncy waves!)
-        const nextV = new Float32Array(N);
-        for (let i = 0; i < N; i++) {
-          const left = i > 0 ? waveH[i - 1] : waveH[i];
-          const right = i < N - 1 ? waveH[i + 1] : waveH[i];
-          const restoring = -waveH[i] * 0.19;
-          const coupling = (left + right - 2 * waveH[i]) * 0.26;
-          nextV[i] = (waveV[i] + restoring + coupling) * 0.92;
-        }
-        for (let i = 0; i < N; i++) {
-          waveV[i] = Math.max(-14, Math.min(14, nextV[i]));
-          waveH[i] = Math.max(-9.5, Math.min(9.5, waveH[i] + waveV[i]));
-        }
-
-        const targetG = reversed ? 1 : 0;
-        gravBlend += (targetG - gravBlend) * 0.11;
+        const diff = shortestAngleDiffDeg(angleDeg, targetAngleRef.current);
+        angleVel = (angleVel + diff * 0.16 + kick * 0.24) * 0.82;
+        angleDeg += angleVel;
       }
 
-      const effectiveSec = reversed
+      // Determine inverted state cleanly with hysteresis + 450ms debounce
+      const absA = Math.abs(shortestAngleDiffDeg(0, angleDeg));
+      let desiredRev: boolean | null = null;
+      if (absA > 112) desiredRev = true;
+      else if (absA < 75) desiredRev = false;
+
+      if (desiredRev !== null && desiredRev !== reversedRef.current) {
+        if (pendingFlip !== desiredRev) {
+          pendingFlip = desiredRev;
+          pendingSince = now;
+        } else if (now - pendingSince >= 450) {
+          reversedRef.current = desiredRev;
+          reverseSecRef.current = 0;
+          setReverseSec(0);
+          setIsReversed(desiredRev);
+          pendingFlip = null;
+        }
+      } else {
+        pendingFlip = null;
+      }
+
+      const reversed = reversedRef.current;
+      const rad = (angleDeg * Math.PI) / 180;
+      const gx = Math.sin(rad); // 0 upright, +1 right, 0 inverted, -1 left
+      const gy = Math.cos(rad); // +1 upright down, 0 side, -1 inverted up
+      const tx = Math.cos(rad); // surface tangent unit vector
+      const ty = -Math.sin(rad);
+
+      // Update coupled low-viscosity water waves
+      if (!reduced) {
+        const drive = (angleVel * 0.48 + kick * 0.36);
+        stepWaves(hTop, vTop, drive);
+        stepWaves(hBot, vBot, drive * 1.1);
+      }
+
+      // Conserved constant total liquid volume: vTopVol + vBotVol = 1.00
+      const effSec = reversed
         ? Math.max(0, baseSecRef.current - reverseSecRef.current)
         : baseSecRef.current;
+      const botVol = Math.min(0.95, Math.max(0.05, effSec / 3600));
+      const topVol = 1 - botVol;
 
-      // Constant conserved volume: vTop + vBot ALWAYS equals 1.00
-      const vBot = Math.min(0.98, Math.max(0.02, effectiveSec / 3600));
-      const vTop = 1 - vBot;
+      const liquidColor = "#0C0E10";
+      const glassFill = curDark ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.76)";
+      const glassStroke = curDark ? "rgba(255,255,255,0.56)" : "rgba(12,14,16,0.34)";
+      const capFill = curDark ? "rgba(255,255,255,0.48)" : curInk;
+      const meniscusColor = "rgba(255,255,255,0.62)";
 
-      const worldTilt = reversed ? -tilt : tilt;
-      const slope = Math.tan((worldTilt * Math.PI) / 180) * 20;
-      const ampBase = reduced ? 0 : 1.05 + Math.min(2.4, Math.abs(tiltVel) * 0.35);
+      ctx.clearRect(0, 0, W, H);
 
-      const upTopY = 48 - volumeToHeightFromNeck(vTop) * bulbH;
-      const upBotY = 90 - volumeToHeightFromBase(vBot) * bulbH;
-      const invTopY = 10 + volumeToHeightFromBase(vTop) * bulbH;
-      const invBotY = 52 + volumeToHeightFromNeck(vBot) * bulbH;
+      // 1. Frosted glass interior cavities
+      ctx.fillStyle = glassFill;
+      drawClosedPoly(ctx, TOP_POLY);
+      ctx.fill();
+      drawClosedPoly(ctx, BOT_POLY);
+      ctx.fill();
 
-      const isMostlyInverted = gravBlend >= 0.5;
-      const topSurfaceY = upTopY + (invTopY - upTopY) * gravBlend;
-      const botSurfaceY = upBotY + (invBotY - upBotY) * gravBlend;
+      // 2. Render opaque black water inside both bulbs at EXACT 360° gravity angle!
+      const topRes = renderBulbLiquid(
+        TOP_POLY, TOP_AREA, topVol, gx, gy, tx, ty, hTop, t, 0, liquidColor, meniscusColor
+      );
+      const botRes = renderBulbLiquid(
+        BOT_POLY, BOT_AREA, botVol, gx, gy, tx, ty, hBot, t + 1.1, 1, liquidColor, meniscusColor
+      );
 
-      const topSurf = buildSurface(topSurfaceY, slope, t, ampBase, 1);
-      const botSurf = buildSurface(botSurfaceY, slope, t + 1.2, ampBase, 0.9);
-
-      if (!isMostlyInverted) {
-        topLiquidRef.current?.setAttribute("d", topSurf.fillPath);
-        botLiquidRef.current?.setAttribute("d", botSurf.fillPath);
-      } else {
-        // Fill toward top wall (y=2) and neck (y=50) when flipped upside down
-        topLiquidRef.current?.setAttribute(
-          "d",
-          `${topSurf.meniscusPath} L 62 2 L 2 2 Z`
-        );
-        botLiquidRef.current?.setAttribute(
-          "d",
-          `${botSurf.meniscusPath} L 62 50 L 2 50 Z`
-        );
-      }
-
-      topMeniscusRef.current?.setAttribute("d", topSurf.meniscusPath);
-      botMeniscusRef.current?.setAttribute("d", botSurf.meniscusPath);
-
-      // Spawn tiny water splash droplets when slosh energy spikes!
-      const energy = Math.abs(tiltVel) + Math.abs(imp) * 0.5;
-      splashCooldown = Math.max(0, splashCooldown - 1);
-      if (!reduced && energy > 2.2 && splashCooldown === 0) {
-        splashCooldown = 6;
-        const gravDir = isMostlyInverted ? -1 : 1;
-        const baseY = isMostlyInverted ? topSurfaceY : botSurfaceY;
-        const side = (tiltVel + imp) >= 0 ? 1 : -1;
-        for (let i = 0; i < splashes.length; i++) {
-          if (splashes[i].life <= 0) {
-            splashes[i] = {
-              x: 32 + side * (4 + Math.random() * 10),
-              y: baseY - gravDir * 1.5,
-              vx: -side * (0.4 + Math.random() * 1.2),
-              vy: -gravDir * (1.2 + Math.random() * 1.6),
-              r: 1.0 + Math.random() * 1.15,
-              life: 1.0,
-            };
-            if (Math.random() > 0.45) break;
-          }
+      // 3. Emit lively crest splash droplets when jolted/flicked/tilted quickly!
+      const energy = Math.abs(angleVel) + Math.abs(kick) * 0.55;
+      if (!reduced && energy > 3.2) {
+        const strength = Math.min(1.8, energy / 7);
+        if (topRes.span && Math.random() < 0.45) {
+          const pick = Math.random() < 0.5 ? topRes.span.start : topRes.span.end;
+          spawnSplash(pick.x * 0.7 + 50 * 0.3, pick.y, gx, gy, tx, ty, strength, 0, 1);
+        }
+        if (botRes.span && Math.random() < 0.55) {
+          const pick = Math.random() < 0.5 ? botRes.span.start : botRes.span.end;
+          spawnSplash(pick.x * 0.7 + 50 * 0.3, pick.y, gx, gy, tx, ty, strength, 1, 1);
         }
       }
 
-      // Advance splash particles with gravity
-      const gAcc = isMostlyInverted ? -0.14 : 0.14;
-      for (let i = 0; i < splashes.length; i++) {
+      // Advance ballistic splash particles under real gravity vector (gx, gy)
+      for (let i = splashes.length - 1; i >= 0; i--) {
         const sp = splashes[i];
-        const el = splashRefs.current[i];
-        if (!el) continue;
-        if (sp.life <= 0) {
-          el.setAttribute("opacity", "0");
-          continue;
-        }
         sp.x += sp.vx;
         sp.y += sp.vy;
-        sp.vy += gAcc;
-        sp.life -= 0.045;
-        // Keep neatly inside bulb bounds
-        if (sp.x < 16 || sp.x > 48 || sp.y < 12 || sp.y > 88) {
-          sp.life = 0;
-        }
-        el.setAttribute("cx", sp.x.toFixed(2));
-        el.setAttribute("cy", sp.y.toFixed(2));
-        el.setAttribute("r", sp.r.toFixed(2));
-        el.setAttribute("opacity", Math.max(0, sp.life).toFixed(2));
+        sp.vx += gx * 0.24;
+        sp.vy += gy * 0.24;
+        sp.life -= 0.036;
+        if (sp.life <= 0) splashes.splice(i, 1);
       }
 
-      // Single sculpted falling teardrop (NO continuous stream line!)
-      if (dropRef.current) {
-        const flowing = isMostlyInverted ? vBot > 0.02 : vTop > 0.02;
-        if (!flowing || reduced) {
-          dropRef.current.setAttribute("opacity", "0");
-        } else {
-          const phase = (t % dropCycleSec) / dropCycleSec;
-          const dir: 1 | -1 = isMostlyInverted ? -1 : 1;
-          const startY = dir === 1 ? 52.5 : 47.5;
-          const endY = dir === 1 ? Math.max(55, botSurfaceY - 1.5) : Math.min(45, topSurfaceY + 1.5);
-          const span = endY - startY;
+      // 4. ALWAYS-VISIBLE HERO HOURGLASS DROPLET (drawn ABOVE cavity, never hidden by neck collar!)
+      if (!reduced && Math.abs(gy) > 0.22) {
+        const cycleIdx = Math.floor(t / dropPeriod);
+        if (cycleIdx !== dropLastCycle) {
+          dropLastCycle = cycleIdx;
+          dropImpactDone = false;
+        }
+        const phase = (t % dropPeriod) / dropPeriod;
+        const fallingDown = gy > 0; // true upright -> falls from neck into lower bulb
+        const recvBulb: 0 | 1 = fallingDown ? 1 : 0;
+        const recvLevel = fallingDown ? botRes.level : topRes.level;
+        const neckStartX = 50;
+        const neckStartY = fallingDown ? 83 : 77;
+        const neckProj = neckStartX * gx + neckStartY * gy;
+        const travel = Math.max(12, Math.min(54, recvLevel - neckProj));
 
-          if (phase < 0.34) {
-            const grow = phase / 0.34;
-            const radius = 0.8 + grow * 1.95;
-            const cy = startY + dir * grow * 1.2;
-            dropRef.current.setAttribute("d", makeTeardropPath(32, cy, radius, dir));
-            dropRef.current.setAttribute("opacity", "1");
-          } else {
-            const u = (phase - 0.34) / 0.66;
-            const cy = startY + dir * 1.2 + span * (u * u);
-            const opacity = u > 0.92 ? (1 - u) / 0.08 : 1;
-            dropRef.current.setAttribute("d", makeTeardropPath(32, cy, 2.75, dir));
-            dropRef.current.setAttribute("opacity", opacity.toFixed(2));
+        ctx.fillStyle = liquidColor;
+        if (phase < 0.34) {
+          // Plump black drop forms at the neck under surface tension
+          const grow = phase / 0.34;
+          const r = 1.6 + grow * 3.1;
+          const cy = neckStartY + gy * grow * 3.5;
+          const cx = neckStartX + gx * grow * 3.5;
+          drawTeardrop(ctx, cx, cy, r, gx, gy);
+        } else {
+          // Crisp quadratic gravity fall straight toward the receiving water surface!
+          const u = (phase - 0.34) / 0.66;
+          const dist = 3.5 + travel * (u * u);
+          const cx = neckStartX + gx * dist;
+          const cy = neckStartY + gy * dist;
+          const opacity = u > 0.9 ? (1 - u) / 0.1 : 1;
+          ctx.globalAlpha = Math.max(0, opacity);
+          drawTeardrop(ctx, cx, cy, 4.35, gx, gy);
+          ctx.globalAlpha = 1;
+
+          // On landing -> real ripple impulse + 2 tiny crown splash droplets!
+          if (u >= 0.88 && !dropImpactDone) {
+            dropImpactDone = true;
+            if (recvBulb === 1) {
+              injectRipple(vBot, 0.5, 5.2);
+              spawnSplash(cx, cy, gx, gy, tx, ty, 0.95, 1, 2);
+            } else {
+              injectRipple(vTop, 0.5, 5.2);
+              spawnSplash(cx, cy, gx, gy, tx, ty, 0.95, 0, 2);
+            }
           }
         }
       }
+
+      // 5. Crisp glass outer contour + subtle curved specular highlights
+      ctx.strokeStyle = glassStroke;
+      ctx.lineWidth = 2.0;
+      ctx.lineJoin = "round";
+      drawClosedPoly(ctx, TOP_POLY);
+      ctx.stroke();
+      drawClosedPoly(ctx, BOT_POLY);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(255,255,255,0.68)";
+      ctx.lineWidth = 2.0;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(25, 24);
+      ctx.quadraticCurveTo(26, 46, 40, 68);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(25, 134);
+      ctx.quadraticCurveTo(26, 114, 40, 92);
+      ctx.stroke();
+
+      // 6. Clean slim neck collar (drawn as thin outline ONLY — never hides the hero droplet!)
+      ctx.fillStyle = curDark ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.5)";
+      ctx.strokeStyle = glassStroke;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(43.5, 76.8, 13, 6.4, 3);
+      ctx.stroke();
+
+      // 7. Sleek rounded top & bottom caps
+      ctx.fillStyle = capFill;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.roundRect(10, 7, 80, 8, 4);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(10, 145, 80, 8, 4);
+      ctx.fill();
+      ctx.globalAlpha = 1;
 
       if (!reduced) {
         rafId = window.requestAnimationFrame(tick);
@@ -447,116 +764,22 @@ export function LiquidHourglass({
   const minsElapsed = Math.floor(parseHourSeconds(timeLabel) / 60);
   const minsLeft = 60 - minsElapsed;
 
-  // Solid opaque black liquid — razor-sharp against frosted glass in BOTH light and dark themes
-  const liquidColor = "#0C0E10";
-  const glassFill = isDark ? "rgba(255,255,255,0.24)" : "rgba(255,255,255,0.68)";
-  const glassStroke = isDark ? "rgba(255,255,255,0.52)" : "rgba(12,14,16,0.34)";
-  const capFill = isDark ? "rgba(255,255,255,0.46)" : ink;
-  const meniscusStroke = "rgba(255,255,255,0.55)";
-
   return (
     <div
       role="img"
       aria-label={
         isReversed
-          ? `Reversed liquid hourglass: minus ${reverseSec} seconds`
+          ? `Reversed water hourglass: minus ${reverseSec} seconds`
           : `Hourly black water hourglass: ${minsElapsed} minutes elapsed, ${minsLeft} minutes until reset`
       }
       className="flex flex-col items-center justify-center gap-1.5 shrink-0 select-none pointer-events-none"
     >
-      <div className="relative w-[88px] h-[146px] sm:w-[100px] sm:h-[166px] xl:w-[116px] xl:h-[190px]">
-        <svg viewBox="0 0 64 100" className="w-full h-full overflow-visible" aria-hidden="true">
-          <defs>
-            <clipPath id={topClipId}>
-              <path d="M 14 11 H 50 C 50 28 40 39 34 48 H 30 C 24 39 14 28 14 11 Z" />
-            </clipPath>
-            <clipPath id={botClipId}>
-              <path d="M 30 52 H 34 C 40 61 50 72 50 89 H 14 C 14 72 24 61 30 52 Z" />
-            </clipPath>
-          </defs>
+      <canvas
+        ref={canvasRef}
+        className="w-[92px] h-[148px] sm:w-[104px] sm:h-[168px] xl:w-[120px] xl:h-[192px] block"
+        aria-hidden="true"
+      />
 
-          {/* Clean stationary frosted glass cavity */}
-          <path d="M 14 11 H 50 C 50 28 40 39 34 48 H 30 C 24 39 14 28 14 11 Z" fill={glassFill} />
-          <path d="M 30 52 H 34 C 40 61 50 72 50 89 H 14 C 14 72 24 61 30 52 Z" fill={glassFill} />
-
-          {/* Upper bulb — lively opaque black water */}
-          <g clipPath={`url(#${topClipId})`}>
-            <path ref={topLiquidRef} fill={liquidColor} fillOpacity="1" />
-            <path ref={topMeniscusRef} fill="none" stroke={meniscusStroke} strokeWidth="1.2" />
-          </g>
-
-          {/* Lower bulb — lively opaque black water */}
-          <g clipPath={`url(#${botClipId})`}>
-            <path ref={botLiquidRef} fill={liquidColor} fillOpacity="1" />
-            <path ref={botMeniscusRef} fill="none" stroke={meniscusStroke} strokeWidth="1.2" />
-          </g>
-
-          {/* Micro splash droplets flying off wave crests on quick tilts/flicks */}
-          {Array.from({ length: 6 }, (_, i) => (
-            <circle
-              key={i}
-              ref={(el) => {
-                splashRefs.current[i] = el;
-              }}
-              fill={liquidColor}
-              opacity="0"
-            />
-          ))}
-
-          {/* Single realistic falling teardrop */}
-          <path ref={dropRef} fill={liquidColor} fillOpacity="1" />
-
-          {/* Crisp specular glass highlight streaks */}
-          <path
-            d="M 19 16 C 19 26 23.5 33 27 39"
-            fill="none"
-            stroke="rgba(255,255,255,0.65)"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-          />
-          <path
-            d="M 19 84 C 19 76 23.5 68 27 61"
-            fill="none"
-            stroke="rgba(255,255,255,0.52)"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-          />
-
-          {/* Outer glass outlines */}
-          <path
-            d="M 14 11 H 50 C 50 28 40 39 34 48 H 30 C 24 39 14 28 14 11 Z"
-            fill="none"
-            stroke={glassStroke}
-            strokeWidth="1.65"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M 30 52 H 34 C 40 61 50 72 50 89 H 14 C 14 72 24 61 30 52 Z"
-            fill="none"
-            stroke={glassStroke}
-            strokeWidth="1.65"
-            strokeLinejoin="round"
-          />
-
-          {/* Neck collar */}
-          <rect
-            x="28"
-            y="47.3"
-            width="8"
-            height="5.4"
-            rx="2.2"
-            fill={glassFill}
-            stroke={glassStroke}
-            strokeWidth="1.25"
-          />
-
-          {/* Top & bottom caps */}
-          <rect x="9" y="5.5" width="46" height="5.5" rx="2.75" fill={capFill} fillOpacity="0.82" />
-          <rect x="9" y="89" width="46" height="5.5" rx="2.75" fill={capFill} fillOpacity="0.82" />
-        </svg>
-      </div>
-
-      {/* Negative countdown appears cleanly only while physically flipped upside down */}
       {isReversed ? (
         <span
           className="text-[0.75rem] font-semibold tabular-nums whitespace-nowrap leading-none"
