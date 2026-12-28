@@ -179,29 +179,38 @@ export function TodayBox() {
 
   useEffect(() => {
     const getOverride = (): string | null => {
-      if (process.env.NODE_ENV === "production") return null;
-      const params = new URLSearchParams(window.location.search);
-      return params.get("date");
+      try {
+        if (process.env.NODE_ENV === "production") return null;
+        const match = window.location.search.match(/[?&]date=([^&]+)/);
+        return match ? decodeURIComponent(match[1]) : null;
+      } catch {
+        return null;
+      }
     };
 
     const update = (initMotif = false) => {
-      const override = getOverride();
-      const resolved = resolveTodayBox(new Date(), override);
-      setToday(resolved);
-      if (initMotif) {
-        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (!reduced) {
-          setAnimateMotif(true);
-          stopTimer = window.setTimeout(() => setAnimateMotif(false), 6000);
+      try {
+        const override = getOverride();
+        const resolved = resolveTodayBox(new Date(), override);
+        setToday(resolved);
+        if (initMotif) {
+          const reduced =
+            typeof window.matchMedia === "function" &&
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          if (!reduced) {
+            setAnimateMotif(true);
+            stopTimer = window.setTimeout(() => setAnimateMotif(false), 6000);
+          }
         }
+      } catch {
+        // Fallback never leaves the Today box blank on older TV browsers
       }
     };
 
     let stopTimer: number | undefined;
-    const initTimer = window.setTimeout(() => update(true), 0);
+    update(true);
     const interval = window.setInterval(() => update(false), 1000);
     return () => {
-      window.clearTimeout(initTimer);
       window.clearInterval(interval);
       if (stopTimer) window.clearTimeout(stopTimer);
     };

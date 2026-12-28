@@ -17,8 +17,17 @@ export function MotionController({ children }: { children: React.ReactNode }) {
 
   // Mount Lenis + handle hash clicks and initial-load hash scrolling
   useEffect(() => {
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const lenisController = reduced ? { lenis: null, destroy: () => {} } : initLenisOnGsapTicker();
+    const reduced =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let lenisController = { lenis: null as ReturnType<typeof initLenisOnGsapTicker>["lenis"], destroy: () => {} };
+    if (!reduced) {
+      try {
+        lenisController = initLenisOnGsapTicker();
+      } catch {
+        // Older Smart TV browser fallback: native scrolling stays active
+      }
+    }
 
     // Intercept same-page hash link clicks so every `#section` scrolls via Lenis with header offset
     const onDocumentClick = (e: MouseEvent) => {
@@ -93,10 +102,11 @@ export function MotionController({ children }: { children: React.ReactNode }) {
     let ctx: ReturnType<typeof gsap.context> | null = null;
 
     if (!reduced) {
-      ensureGsapRegistered();
-      mm = gsap.matchMedia();
+      try {
+        ensureGsapRegistered();
+        mm = gsap.matchMedia();
 
-      ctx = gsap.context(() => {
+        ctx = gsap.context(() => {
         // 1. Crisp hero entrance stagger (non-blocking — fast settle)
         const heroItems = gsap.utils.toArray<HTMLElement>("[data-hero-stagger]");
         if (heroItems.length > 0) {
@@ -329,6 +339,9 @@ export function MotionController({ children }: { children: React.ReactNode }) {
 
       if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(() => ScrollTrigger.refresh()).catch(() => {});
+      }
+      } catch {
+        // If GSAP fails on an older Smart TV browser, keep all content visible and interactive
       }
     }
 

@@ -63,31 +63,37 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const doc = document as Document & {
       startViewTransition?: (cb: () => void) => { ready: Promise<void> };
     };
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduced =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     if (typeof doc.startViewTransition === "function" && !reduced && origin) {
-      const vt = doc.startViewTransition(apply);
-      vt.ready
-        .then(() => {
-          const maxR = Math.hypot(
-            Math.max(origin.x, window.innerWidth - origin.x),
-            Math.max(origin.y, window.innerHeight - origin.y)
-          );
-          document.documentElement.animate(
-            {
-              clipPath: [
-                `circle(0px at ${origin.x}px ${origin.y}px)`,
-                `circle(${maxR}px at ${origin.x}px ${origin.y}px)`,
-              ],
-            },
-            {
-              duration: 420,
-              easing: "cubic-bezier(0.16, 1, 0.3, 1)",
-              pseudoElement: "::view-transition-new(root)",
-            }
-          );
-        })
-        .catch(() => {});
+      try {
+        const vt = doc.startViewTransition(apply);
+        vt.ready
+          .then(() => {
+            const maxR = Math.hypot(
+              Math.max(origin.x, window.innerWidth - origin.x),
+              Math.max(origin.y, window.innerHeight - origin.y)
+            );
+            document.documentElement.animate(
+              {
+                clipPath: [
+                  `circle(0px at ${origin.x}px ${origin.y}px)`,
+                  `circle(${maxR}px at ${origin.x}px ${origin.y}px)`,
+                ],
+              },
+              {
+                duration: 420,
+                easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+                pseudoElement: "::view-transition-new(root)",
+              }
+            );
+          })
+          .catch(() => {});
+      } catch {
+        apply();
+      }
     } else {
       apply();
     }

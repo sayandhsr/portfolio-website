@@ -85,8 +85,8 @@ function formatDelta(val: number | null, suffix = "%"): string {
 }
 
 function escapeCsv(val: string | number | null | undefined): string {
-  const s = String(val ?? "");
-  return `"${s.replaceAll('"', '""')}"`;
+  const s = String(val == null ? "" : val);
+  return `"${s.replace(/"/g, '""')}"`;
 }
 
 function SimpleDailyChart({

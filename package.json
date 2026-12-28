@@ -2,6 +2,12 @@
   "name": "portfolio",
   "version": "0.1.0",
   "private": true,
+  "browserslist": [
+    "chrome >= 68",
+    "edge >= 79",
+    "firefox >= 68",
+    "safari >= 12"
+  ],
   "scripts": {
     "dev": "next dev",
     "build": "next build",

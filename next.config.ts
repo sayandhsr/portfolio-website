@@ -4,6 +4,11 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
+  experimental: {
+    lightningCssFeatures: {
+      include: ["colors"],
+    },
+  },
   async headers() {
     return [
       {

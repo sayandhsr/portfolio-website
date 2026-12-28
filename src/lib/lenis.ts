@@ -61,7 +61,9 @@ export function initLenisOnGsapTicker(): LenisController {
     return { lenis: null, destroy: () => {} };
   }
 
-  const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const prefersReduced =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (prefersReduced) {
     activeLenis = null;
     return { lenis: null, destroy: () => {} };

@@ -282,51 +282,49 @@ function getSeasonForMonth(month: number): { theme: DayThemeKey; badge: string }
   return { theme: "autumn", badge: "Autumn" };
 }
 
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+function pad2(n: number): string {
+  return n < 10 ? `0${n}` : `${n}`;
+}
+
 /**
- * Resolves Today box copy and theme strictly in Asia/Kolkata time.
+ * Resolves Today box copy and theme strictly in Asia/Kolkata time (UTC + 05:30).
+ * Uses pure UTC+05:30 math directly so it works identically even on Smart TV browsers
+ * with missing or stripped `Intl.DateTimeFormat` timezone/formatToParts data.
  * Priority: special day -> weekend (Sat/Sun) -> working day, with season fallback theme.
  */
 export function resolveTodayBox(now: Date, overrideIso?: string | null): ResolvedToday {
+  // India Standard Time is fixed at UTC+05:30 year-round (no daylight saving)
+  const ist = new Date(now.getTime() + 330 * 60_000);
+  const timeLabel = `${pad2(ist.getUTCHours())}:${pad2(ist.getUTCMinutes())}:${pad2(ist.getUTCSeconds())}`;
+
   let year: number;
   let month: number;
   let day: number;
-  let weekday: string;
+  let weekdayIdx: number;
 
   if (overrideIso && /^\d{4}-\d{2}-\d{2}$/.test(overrideIso)) {
-    const [y, m, d] = overrideIso.split("-").map(Number);
-    const utcDate = new Date(Date.UTC(y, m - 1, d, 6, 0, 0));
-    year = y;
-    month = m;
-    day = d;
-    weekday = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "long" }).format(utcDate);
+    const parts = overrideIso.split("-").map(Number);
+    year = parts[0];
+    month = parts[1];
+    day = parts[2];
+    const overrideUtc = new Date(Date.UTC(year, month - 1, day));
+    weekdayIdx = overrideUtc.getUTCDay();
   } else {
-    const parts = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Kolkata",
-      year: "numeric",
-      month: "numeric",
-      day: "numeric",
-      weekday: "long",
-    }).formatToParts(now);
-
-    year = Number(parts.find((p) => p.type === "year")?.value ?? 2026);
-    month = Number(parts.find((p) => p.type === "month")?.value ?? 1);
-    day = Number(parts.find((p) => p.type === "day")?.value ?? 1);
-    weekday = parts.find((p) => p.type === "weekday")?.value ?? "Saturday";
+    year = ist.getUTCFullYear();
+    month = ist.getUTCMonth() + 1;
+    day = ist.getUTCDate();
+    weekdayIdx = ist.getUTCDay();
   }
 
-  const monthName = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Kolkata",
-    month: "long",
-  }).format(new Date(Date.UTC(year, month - 1, day, 6, 0, 0)));
-
+  const weekday = WEEKDAYS[weekdayIdx] || "Saturday";
+  const monthName = MONTHS[Math.max(0, Math.min(11, month - 1))] || "January";
   const dateLabel = `${weekday}, ${day} ${monthName} ${year}`;
-  const timeLabel = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Kolkata",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  }).format(now);
 
   // 1. Moving festival dates for exact year
   const movingMatch = (MOVING_SPECIAL_DAYS[year] ?? []).find(

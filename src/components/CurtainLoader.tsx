@@ -12,7 +12,9 @@ export function CurtainLoader() {
   const [phase, setPhase] = useState<"hidden" | "show" | "lift">("hidden");
 
   useEffect(() => {
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduced =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduced) return;
 
     try {

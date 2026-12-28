@@ -315,19 +315,19 @@ export function LiquidHourglass({
 
       let deg = (Math.atan2(rawGx, rawGy) * 180) / Math.PI; // 0 = upright down, ±90 = side, ±180 = upside down
 
-      // High sensitivity amplification for everyday small tilts around upright / inverted
-      // so a gentle 8°-15° tilt feels dramatic like lively water!
+      // Balanced sensitivity for everyday tilts around upright / inverted
+      // so small tilts read clearly without feeling overly jumpy
       if (Math.abs(deg) < 38) {
-        deg = Math.max(-58, Math.min(58, deg * 2.3));
+        deg = Math.max(-45, Math.min(45, deg * 1.35));
       } else if (Math.abs(deg) > 142) {
         const delta = deg > 0 ? deg - 180 : deg + 180;
-        deg = (deg > 0 ? 180 : -180) + Math.max(-58, Math.min(58, delta * 2.3));
+        deg = (deg > 0 ? 180 : -180) + Math.max(-45, Math.min(45, delta * 1.35));
       }
 
       const dAng = shortestAngleDiffDeg(prevAngle, deg);
       prevAngle = deg;
-      if (Math.abs(dAng) > 0.6) {
-        sloshKickRef.current += Math.max(-18, Math.min(18, dAng * 0.95));
+      if (Math.abs(dAng) > 0.8) {
+        sloshKickRef.current += Math.max(-8, Math.min(8, dAng * 0.42));
       }
 
       targetAngleRef.current = deg;
@@ -345,14 +345,13 @@ export function LiquidHourglass({
       }
     };
 
-    // 3. Always-active laptop/desktop mouse calibration:
-    //    - Horizontal position controls dramatic tilt (-78° .. +78°; edges nearly sideways!)
-    //    - Fast horizontal/vertical mouse flicks inject lively wave & splash impulses!
+    // 3. Laptop/desktop mouse tilt calibration:
+    //    - Horizontal position controls a natural slant (-44° .. +44°)
+    //    - Quick horizontal flicks add a gentle, realistic ripple impulse
     const onPointerMove = (e: PointerEvent) => {
       if (e.pointerType === "touch") return;
       const nx = e.clientX / Math.max(1, window.innerWidth) - 0.5; // -0.5 .. +0.5
-      // Strong responsive sensitivity: gentle shift -> big water slant
-      const mouseAngle = Math.max(-88, Math.min(88, nx * 155));
+      const mouseAngle = Math.max(-44, Math.min(44, nx * 88));
       if (!hasRealGyroRef.current) {
         targetAngleRef.current = mouseAngle;
       }
@@ -361,8 +360,8 @@ export function LiquidHourglass({
         const vx = e.clientX - prevMouseX;
         const vy = e.clientY - prevMouseY;
         const speed = Math.hypot(vx, vy);
-        if (speed > 2.5) {
-          sloshKickRef.current += Math.max(-20, Math.min(20, vx * 0.42));
+        if (speed > 4) {
+          sloshKickRef.current += Math.max(-7.5, Math.min(7.5, vx * 0.16));
         }
       }
       prevMouseX = e.clientX;
@@ -395,7 +394,9 @@ export function LiquidHourglass({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduced =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const W = 100;
     const H = 160;
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -470,14 +471,14 @@ export function LiquidHourglass({
       for (let i = 0; i < N; i++) {
         const left = i > 0 ? arrH[i - 1] : arrH[i];
         const right = i < N - 1 ? arrH[i + 1] : arrH[i];
-        // Low-viscosity water: brisk restoring force, lively wave coupling, light damping!
-        const restoring = -arrH[i] * 0.24;
-        const spread = (left + right - 2 * arrH[i]) * 0.34;
-        tmp[i] = (arrV[i] + restoring + spread) * 0.945;
+        // Natural water: smooth restoring force and calm damping without jitter
+        const restoring = -arrH[i] * 0.22;
+        const spread = (left + right - 2 * arrH[i]) * 0.30;
+        tmp[i] = (arrV[i] + restoring + spread) * 0.915;
       }
       for (let i = 0; i < N; i++) {
-        arrV[i] = Math.max(-18, Math.min(18, tmp[i]));
-        arrH[i] = Math.max(-13, Math.min(13, arrH[i] + arrV[i]));
+        arrV[i] = Math.max(-9, Math.min(9, tmp[i]));
+        arrH[i] = Math.max(-5.5, Math.min(5.5, arrH[i] + arrV[i]));
       }
     };
 
@@ -509,7 +510,7 @@ export function LiquidHourglass({
         const len = Math.hypot(sx, sy);
 
         if (len > 4) {
-          // Draw solid opaque black water body using wave-displaced top surface + deep submerged box
+          // Draw solid opaque black water body using wave-displaced top surface + full-width submerged box
           ctx.beginPath();
           const wavePts: Pt[] = [];
           for (let i = 0; i < N; i++) {
@@ -517,24 +518,34 @@ export function LiquidHourglass({
             const px = span.start.x + sx * u;
             const py = span.start.y + sy * u;
             const gentle =
-              Math.sin(phase * 3.8 + u * 6.5) * 0.95 +
-              Math.cos(phase * 5.2 - u * 4.2) * 0.5;
-            const disp = arrH[i] * 0.95 + gentle;
+              Math.sin(phase * 3.1 + u * 5.8) * 0.45 +
+              Math.cos(phase * 4.4 - u * 4.0) * 0.25;
+            const disp = arrH[i] * 0.72 + gentle;
             // Displace perpendicular to water surface (along -g = upward from surface!)
             const wx = px - gx * disp;
             const wy = py - gy * disp;
             wavePts.push({ x: wx, y: wy });
-            if (i === 0) ctx.moveTo(wx, wy);
-            else {
-              const prev = wavePts[i - 1];
-              ctx.quadraticCurveTo(prev.x, prev.y, (prev.x + wx) * 0.5, (prev.y + wy) * 0.5);
-            }
           }
+
+          const firstW = wavePts[0];
           const lastW = wavePts[N - 1];
+          // Extend cleanly beyond both glass walls along tangent (-t / +t) before plunging
+          // deep along +g so even 95%-full or 5%-full tilted corners fill 100% with ZERO gaps!
+          ctx.moveTo(firstW.x - tx * 120, firstW.y - ty * 120);
+          ctx.lineTo(firstW.x, firstW.y);
+          for (let i = 1; i < N; i++) {
+            const prev = wavePts[i - 1];
+            ctx.quadraticCurveTo(
+              prev.x,
+              prev.y,
+              (prev.x + wavePts[i].x) * 0.5,
+              (prev.y + wavePts[i].y) * 0.5
+            );
+          }
           ctx.lineTo(lastW.x, lastW.y);
-          // Extend deep along gravity vector +g so the entire submerged cavity fills solidly
-          ctx.lineTo(lastW.x + gx * 140, lastW.y + gy * 140);
-          ctx.lineTo(wavePts[0].x + gx * 140, wavePts[0].y + gy * 140);
+          ctx.lineTo(lastW.x + tx * 120, lastW.y + ty * 120);
+          ctx.lineTo(lastW.x + tx * 120 + gx * 160, lastW.y + ty * 120 + gy * 160);
+          ctx.lineTo(firstW.x - tx * 120 + gx * 160, firstW.y - ty * 120 + gy * 160);
           ctx.closePath();
 
           ctx.fillStyle = liquidColor;
@@ -549,7 +560,7 @@ export function LiquidHourglass({
           }
           ctx.lineTo(lastW.x, lastW.y);
           ctx.strokeStyle = meniscusColor;
-          ctx.lineWidth = 1.65;
+          ctx.lineWidth = 1.6;
           ctx.stroke();
         } else if (baseClip.length >= 3) {
           drawClosedPoly(ctx, baseClip);
@@ -586,12 +597,12 @@ export function LiquidHourglass({
       const kick = sloshKickRef.current;
       sloshKickRef.current *= 0.45;
 
-      // Smooth bouncy angle spring wrapping cleanly through 360°
+      // Smooth calm angle spring wrapping cleanly through 360°
       if (reduced) {
         angleDeg = targetAngleRef.current;
       } else {
         const diff = shortestAngleDiffDeg(angleDeg, targetAngleRef.current);
-        angleVel = (angleVel + diff * 0.16 + kick * 0.24) * 0.82;
+        angleVel = (angleVel + diff * 0.13 + kick * 0.12) * 0.78;
         angleDeg += angleVel;
       }
 
@@ -623,11 +634,11 @@ export function LiquidHourglass({
       const tx = Math.cos(rad); // surface tangent unit vector
       const ty = -Math.sin(rad);
 
-      // Update coupled low-viscosity water waves
+      // Update coupled calm water waves
       if (!reduced) {
-        const drive = (angleVel * 0.48 + kick * 0.36);
+        const drive = angleVel * 0.22 + kick * 0.16;
         stepWaves(hTop, vTop, drive);
-        stepWaves(hBot, vBot, drive * 1.1);
+        stepWaves(hBot, vBot, drive * 1.05);
       }
 
       // Conserved constant total liquid volume: vTopVol + vBotVol = 1.00
@@ -660,15 +671,15 @@ export function LiquidHourglass({
         BOT_POLY, BOT_AREA, botVol, gx, gy, tx, ty, hBot, t + 1.1, 1, liquidColor, meniscusColor
       );
 
-      // 3. Emit lively crest splash droplets when jolted/flicked/tilted quickly!
-      const energy = Math.abs(angleVel) + Math.abs(kick) * 0.55;
-      if (!reduced && energy > 3.2) {
-        const strength = Math.min(1.8, energy / 7);
-        if (topRes.span && Math.random() < 0.45) {
+      // 3. Emit subtle crest splash droplets on deliberate quick tilts/flicks
+      const energy = Math.abs(angleVel) + Math.abs(kick) * 0.45;
+      if (!reduced && energy > 5.0) {
+        const strength = Math.min(1.2, energy / 9);
+        if (topRes.span && Math.random() < 0.25) {
           const pick = Math.random() < 0.5 ? topRes.span.start : topRes.span.end;
           spawnSplash(pick.x * 0.7 + 50 * 0.3, pick.y, gx, gy, tx, ty, strength, 0, 1);
         }
-        if (botRes.span && Math.random() < 0.55) {
+        if (botRes.span && Math.random() < 0.32) {
           const pick = Math.random() < 0.5 ? botRes.span.start : botRes.span.end;
           spawnSplash(pick.x * 0.7 + 50 * 0.3, pick.y, gx, gy, tx, ty, strength, 1, 1);
         }
@@ -720,15 +731,15 @@ export function LiquidHourglass({
           drawTeardrop(ctx, cx, cy, 4.35, gx, gy);
           ctx.globalAlpha = 1;
 
-          // On landing -> real ripple impulse + 2 tiny crown splash droplets!
+          // On landing -> clean ripple impulse + subtle crown splash droplets
           if (u >= 0.88 && !dropImpactDone) {
             dropImpactDone = true;
             if (recvBulb === 1) {
-              injectRipple(vBot, 0.5, 5.2);
-              spawnSplash(cx, cy, gx, gy, tx, ty, 0.95, 1, 2);
+              injectRipple(vBot, 0.5, 3.4);
+              spawnSplash(cx, cy, gx, gy, tx, ty, 0.7, 1, 2);
             } else {
-              injectRipple(vTop, 0.5, 5.2);
-              spawnSplash(cx, cy, gx, gy, tx, ty, 0.95, 0, 2);
+              injectRipple(vTop, 0.5, 3.4);
+              spawnSplash(cx, cy, gx, gy, tx, ty, 0.7, 0, 2);
             }
           }
         }
