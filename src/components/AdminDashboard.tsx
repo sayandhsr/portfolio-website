@@ -455,7 +455,7 @@ export function AdminDashboard({
 
   if (!authenticated) {
     return (
-      <section className="site-container min-h-[100svh] flex items-center justify-center py-28">
+      <section className="site-container min-h-[100vh] flex items-center justify-center py-28">
         <div className="w-full max-w-[440px] card-base card-neutral space-y-5 text-center">
           <span className="mx-auto h-12 w-12 rounded-full bg-[var(--card-soft)] text-[var(--link)] inline-flex items-center justify-center">
             <Lock className="h-5 w-5" aria-hidden="true" />

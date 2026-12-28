@@ -67,10 +67,10 @@ export function Header() {
         hidden && !menuOpen ? "-translate-y-full" : "translate-y-0"
       }`}
     >
-      <div className="site-container pt-0.5">
+      <div className="site-container pt-1">
         <nav
           aria-label="Primary"
-          className={`flex items-center justify-between h-[52px] md:h-[56px] transition-[background-color,padding,border-radius,backdrop-filter,box-shadow] duration-300 ${
+          className={`flex items-center justify-between h-[3.25rem] md:h-[3.5rem] transition-[background-color,padding,border-radius,backdrop-filter,box-shadow] duration-300 ${
             scrolled
               ? "px-5 rounded-full liquid-glass"
               : "px-0 bg-transparent"

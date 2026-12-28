@@ -18,8 +18,8 @@ import { PhotoSlideshow } from "@/components/PhotoSlideshow";
 export default function HomePage() {
   return (
     <>
-      {/* 1. Hero — snug directly beneath header */}
-      <section id="top" className="site-container pt-[60px] sm:pt-[62px] md:pt-[64px] pb-6 md:pb-8 flex flex-col justify-start gap-4 md:gap-5">
+      {/* 1. Hero — display-independent proportions from mobile to 55-inch 4K TV */}
+      <section id="top" className="site-container pt-[4.25rem] md:pt-[4.5rem] pb-6 md:pb-8 flex flex-col justify-start gap-4 md:gap-5">
         {/* Top Row: Text (cols 1-6) | Matched Status & Today Boxes (cols 7-12) */}
         <div className="bento-grid items-start gap-y-4">
           <div className="col-span-1 md:col-span-6 lg:col-span-6 flex flex-col justify-start gap-2.5 md:gap-3 min-w-0">
@@ -73,7 +73,7 @@ export default function HomePage() {
             <aside
               aria-label="Current availability status"
               data-tilt
-              className="card-glare liquid-card liquid-sheen relative w-full h-full min-h-[212px] sm:min-h-[232px] xl:min-h-[256px] rounded-[20px] md:rounded-[24px] bg-[var(--card)] text-[var(--text)] p-5 xl:p-6 flex flex-col justify-between gap-5"
+              className="card-glare liquid-card liquid-sheen relative w-full h-full min-h-[13.5rem] xl:min-h-[15.5rem] rounded-[1.25rem] md:rounded-[1.5rem] bg-[var(--card)] text-[var(--text)] p-5 xl:p-6 flex flex-col justify-between gap-5"
             >
               <div className="flex items-center justify-between gap-3">
                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[0.75rem] font-semibold tracking-[0.01em] bg-[var(--card-2)] text-[var(--text)]">
@@ -103,10 +103,10 @@ export default function HomePage() {
         </div>
 
         {/* Bottom Row: 3D visual card (cols 1-8) | Accent card (cols 9-12) */}
-        <div data-hero-stagger className="bento-grid">
+        <div data-hero-stagger className="bento-grid items-stretch">
           <div
             data-tilt
-            className="card-glare liquid-card col-span-1 md:col-span-4 lg:col-span-8 relative rounded-[16px] md:rounded-[24px] overflow-hidden min-h-[200px] sm:min-h-[260px] lg:min-h-[300px] xl:min-h-[360px] bg-[var(--card)]"
+            className="card-glare liquid-card col-span-1 md:col-span-4 lg:col-span-8 relative rounded-[1rem] md:rounded-[1.5rem] overflow-hidden min-h-[13rem] sm:min-h-[16rem] lg:min-h-[clamp(18rem,32vh,34rem)] aspect-[16/9] lg:aspect-auto max-h-[60vh] bg-[var(--card)]"
           >
             <div data-parallax="hero" className="absolute inset-[-6%]">
               <Image
@@ -130,7 +130,7 @@ export default function HomePage() {
 
           <div
             data-tilt
-            className="card-glare liquid-sheen col-span-1 md:col-span-2 lg:col-span-4 card-base card-accent flex flex-col justify-end min-h-[180px] md:min-h-[220px]"
+            className="card-glare liquid-sheen col-span-1 md:col-span-2 lg:col-span-4 card-base card-accent flex flex-col justify-end min-h-[11rem] md:min-h-[14rem]"
           >
             <p className="relative z-10 t-h2 text-[var(--on-accent)] m-0 font-medium leading-[1.12]">
               {PORTFOLIO.hero.accentTitle}
@@ -221,7 +221,7 @@ export default function HomePage() {
       {/* Moving discipline strip (scroll-reactive + continuous marquee, pauses on hover) */}
       <div
         aria-hidden="true"
-        className="marquee-wrap w-full overflow-x-clip py-5 md:py-7"
+        className="marquee-wrap w-full overflow-x-hidden py-5 md:py-7"
       >
         <div data-scroll-shift className="marquee-track items-center">
           {[0, 1].map((dup) => (
@@ -438,7 +438,7 @@ export default function HomePage() {
                         alt={`${badge.issuer} badge — ${badge.title}`}
                         width={112}
                         height={112}
-                        className="h-[88px] w-[88px] sm:h-[96px] sm:w-[96px] xl:h-[112px] xl:w-[112px] object-contain transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3"
+                        className="h-[clamp(5.25rem,6vw,8rem)] w-[clamp(5.25rem,6vw,8rem)] object-contain transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3"
                       />
                     </div>
                   </div>

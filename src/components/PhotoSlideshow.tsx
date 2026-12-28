@@ -208,13 +208,13 @@ export function PhotoSlideshow() {
         role="region"
         aria-roledescription="carousel"
         aria-label="Event and hackathon photos"
-        className="w-full overflow-x-clip select-none touch-pan-y cursor-grab active:cursor-grabbing py-2"
+        className="w-full overflow-x-hidden select-none touch-pan-y cursor-grab active:cursor-grabbing py-2"
       >
         <div
           onTransitionEnd={handleTrackTransitionEnd}
           className="flex items-center gap-4 w-max"
           style={{
-            height: "clamp(240px, 52svh, 580px)",
+            height: "clamp(220px, 50vh, 720px)",
             transform: `translate3d(${trackOffset + dragDelta}px, 0, 0)`,
             transition:
               isDragging || !animateSlide
@@ -249,7 +249,7 @@ export function PhotoSlideshow() {
                 className="relative shrink-0 flex items-center justify-center rounded-[16px] overflow-hidden border-0 p-0 bg-transparent cursor-pointer"
                 style={{
                   // Preserve each photo's exact natural aspect ratio tightly with zero cropping or letterboxing
-                  width: `min(84vw, calc(clamp(240px, 52svh, 580px) * ${aspect.toFixed(4)}))`,
+                  width: `min(84vw, calc(clamp(220px, 50vh, 720px) * ${aspect.toFixed(4)}))`,
                   height: "auto",
                   maxHeight: "100%",
                   aspectRatio: `${photo.width} / ${photo.height}`,
@@ -364,7 +364,7 @@ export function PhotoSlideshow() {
             alt={GALLERY_PHOTOS[viewerIdx].alt}
             width={GALLERY_PHOTOS[viewerIdx].width}
             height={GALLERY_PHOTOS[viewerIdx].height}
-            className="max-w-[92vw] max-h-[78svh] w-auto h-auto object-contain rounded-[12px]"
+            className="max-w-[92vw] max-h-[78vh] w-auto h-auto object-contain rounded-[12px]"
           />
 
           <div className="flex items-center gap-4 text-white">

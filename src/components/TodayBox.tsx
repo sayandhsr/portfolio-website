@@ -211,7 +211,7 @@ export function TodayBox() {
     return (
       <div
         aria-label="Today in Bengaluru"
-        className="w-full h-full min-h-[212px] sm:min-h-[232px] xl:min-h-[256px] rounded-[20px] md:rounded-[24px] bg-[var(--card)] p-5 xl:p-6 flex flex-col justify-between"
+        className="w-full h-full min-h-[13.5rem] xl:min-h-[15.5rem] rounded-[1.25rem] md:rounded-[1.5rem] bg-[var(--card)] p-5 xl:p-6 flex flex-col justify-between"
       >
         <div className="h-4 w-28 rounded-full bg-[var(--card-2)]" />
         <div className="space-y-2">
@@ -232,7 +232,7 @@ export function TodayBox() {
     <aside
       aria-label="Today in Bengaluru"
       data-day-theme={today.theme}
-      className="relative w-full h-full min-h-[212px] sm:min-h-[232px] xl:min-h-[256px] rounded-[20px] md:rounded-[24px] p-5 xl:p-6 flex items-stretch justify-between gap-4 overflow-hidden transition-colors duration-300"
+      className="relative w-full h-full min-h-[13.5rem] xl:min-h-[15.5rem] rounded-[1.25rem] md:rounded-[1.5rem] p-5 xl:p-6 flex items-stretch justify-between gap-4 overflow-hidden transition-colors duration-300"
       style={{ backgroundColor: bg, color: fg }}
     >
       {/* Bespoke seasonal/festival vector motif (subtle behind left side, clear of hourglass) */}

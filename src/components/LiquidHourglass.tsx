@@ -776,7 +776,7 @@ export function LiquidHourglass({
     >
       <canvas
         ref={canvasRef}
-        className="w-[92px] h-[148px] sm:w-[104px] sm:h-[168px] xl:w-[120px] xl:h-[192px] block"
+        className="w-[clamp(5.25rem,6.5vw,9.5rem)] h-[clamp(8.5rem,10.4vw,15.25rem)] block"
         aria-hidden="true"
       />
 
