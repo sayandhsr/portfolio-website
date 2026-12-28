@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { ArrowUpRight, Check, Copy, Loader2 } from "lucide-react";
+import { ArrowUpRight, Check, Copy, Loader2, Mail } from "lucide-react";
 import { PORTFOLIO } from "@/data/portfolio";
 
 function sendTrack(event: string, target?: string) {
@@ -225,7 +225,25 @@ export function ContactSection() {
                 </a>
               </div>
 
-              <div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <a
+                  href={`mailto:${PORTFOLIO.email}?subject=${encodeURIComponent("Hello Sayandh")}`}
+                  data-track="direct-mail"
+                  className="btn-secondary btn-on-tone"
+                >
+                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  <span>Direct mail</span>
+                </a>
+                <a
+                  href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(PORTFOLIO.email)}&su=${encodeURIComponent("Hello Sayandh")}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-track="direct-gmail"
+                  className="btn-secondary btn-on-tone"
+                >
+                  <span>Gmail</span>
+                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                </a>
                 <button
                   type="button"
                   onClick={() => void handleCopy()}
@@ -237,7 +255,7 @@ export function ContactSection() {
                   ) : (
                     <Copy className="h-4 w-4" aria-hidden="true" />
                   )}
-                  <span>{copied ? "Copied" : "Copy email"}</span>
+                  <span>{copied ? "Copied" : "Copy"}</span>
                 </button>
               </div>
             </div>

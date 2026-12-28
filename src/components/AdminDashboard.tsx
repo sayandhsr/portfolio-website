@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowUpRight,
   CheckCircle2,
   Download,
   Lock,
@@ -778,7 +779,12 @@ export function AdminDashboard({
                         <h3 className="t-h3 m-0">{msg.name}</h3>
                         {!msg.read ? <span className="pill-tag">Unread</span> : null}
                       </div>
-                      <p className="t-small tone-muted m-0">{msg.email}</p>
+                      <a
+                        href={`mailto:${encodeURIComponent(msg.email)}?subject=${encodeURIComponent(`Re: Portfolio message from ${msg.name}`)}`}
+                        className="t-small tone-muted hover:text-[var(--link)] underline underline-offset-4 break-all"
+                      >
+                        {msg.email}
+                      </a>
                     </div>
                     <span className="t-small tone-muted tabular-nums">
                       {new Date(msg.createdAt).toLocaleString("en-IN", {
@@ -796,6 +802,15 @@ export function AdminDashboard({
                     >
                       <Mail className="h-4 w-4" aria-hidden="true" />
                       <span>Reply</span>
+                    </a>
+                    <a
+                      href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(msg.email)}&su=${encodeURIComponent(`Re: Portfolio message from ${msg.name}`)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-secondary"
+                    >
+                      <span>Reply in Gmail</span>
+                      <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                     </a>
                     <button
                       type="button"
