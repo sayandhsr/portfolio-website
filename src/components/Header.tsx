@@ -62,30 +62,19 @@ export function Header() {
   };
 
   return (
-    <header
-      className={`fixed top-0 left-0 right-0 z-40 transition-transform duration-300 ${
-        hidden && !menuOpen ? "-translate-y-full" : "translate-y-0"
-      }`}
-    >
-      <div className="site-container pt-1">
+    <header className={`site-header${hidden && !menuOpen ? " is-hidden" : ""}`}>
+      <div className="site-container site-header-inner">
         <nav
           aria-label="Primary"
-          className={`flex items-center justify-between h-[3.25rem] md:h-[3.5rem] transition-[background-color,padding,border-radius,backdrop-filter,box-shadow] duration-300 ${
-            scrolled
-              ? "px-5 rounded-full liquid-glass"
-              : "px-0 bg-transparent"
-          }`}
+          className={`site-nav${scrolled ? " is-scrolled" : ""}`}
         >
           {/* Left: Clean editorial wordmark (no star/asterisk logo) */}
-          <Link
-            href="/"
-            className="inline-flex items-center min-h-[44px] text-[var(--text)] font-semibold text-[1.0625rem] tracking-[-0.025em] shrink-0 transition-opacity hover:opacity-75"
-          >
+          <Link href="/" className="site-brand">
             <span>{PORTFOLIO.name}</span>
           </Link>
 
           {/* Centre: Active-tracked navigation links (lg+ prevents tablet crowding) */}
-          <ul className="hidden lg:flex items-center gap-1 list-none m-0 p-0">
+          <ul className="site-nav-links">
             {PORTFOLIO.nav.map((item) => {
               const isActive = activeHash === item.href;
               return (
@@ -93,11 +82,7 @@ export function Header() {
                   <Link
                     href={item.href}
                     aria-current={isActive ? "location" : undefined}
-                    className={`inline-flex items-center min-h-[44px] px-4 rounded-full text-[0.9375rem] font-medium transition-colors ${
-                      isActive
-                        ? "bg-[var(--card)] text-[var(--text)]"
-                        : "text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--card)]"
-                    }`}
+                    className={`site-nav-link${isActive ? " is-active" : ""}`}
                   >
                     {item.label}
                   </Link>
@@ -107,17 +92,17 @@ export function Header() {
           </ul>
 
           {/* Right: Theme icon + Mobile/Tablet menu button */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="site-nav-actions">
             <button
               type="button"
               onClick={onThemeClick}
               aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-              className="inline-flex items-center justify-center h-[44px] w-[44px] rounded-full liquid-glass text-[var(--text)] hover:scale-105 active:scale-95 cursor-pointer border-0 transition-transform duration-200"
+              className="site-icon-btn liquid-glass"
             >
               {theme === "dark" ? (
-                <Sun className="h-[18px] w-[18px]" aria-hidden="true" />
+                <Sun className="icon-md" aria-hidden="true" />
               ) : (
-                <Moon className="h-[18px] w-[18px]" aria-hidden="true" />
+                <Moon className="icon-md" aria-hidden="true" />
               )}
             </button>
 
@@ -126,12 +111,12 @@ export function Header() {
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-expanded={menuOpen}
               aria-label={menuOpen ? "Close menu" : "Open menu"}
-              className="lg:hidden inline-flex items-center justify-center h-[44px] w-[44px] rounded-full liquid-glass text-[var(--text)] cursor-pointer border-0"
+              className="site-icon-btn site-menu-btn liquid-glass"
             >
               {menuOpen ? (
-                <X className="h-[18px] w-[18px]" aria-hidden="true" />
+                <X className="icon-md" aria-hidden="true" />
               ) : (
-                <Menu className="h-[18px] w-[18px]" aria-hidden="true" />
+                <Menu className="icon-md" aria-hidden="true" />
               )}
             </button>
           </div>
@@ -139,13 +124,13 @@ export function Header() {
 
         {/* Mobile & Tablet Menu */}
         {menuOpen ? (
-          <div className="lg:hidden mt-2 rounded-[22px] liquid-glass p-3 flex flex-col gap-1">
+          <div className="site-mobile-menu liquid-glass">
             {PORTFOLIO.nav.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
                 onClick={() => setMenuOpen(false)}
-                className="inline-flex items-center min-h-[48px] px-4 rounded-[12px] text-[1.125rem] font-medium text-[var(--text)] hover:bg-[var(--card-2)]"
+                className="site-mobile-link"
               >
                 {item.label}
               </Link>

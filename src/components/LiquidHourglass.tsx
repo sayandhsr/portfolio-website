@@ -180,6 +180,28 @@ function drawClosedPoly(ctx: CanvasRenderingContext2D, pts: Pt[]) {
   ctx.closePath();
 }
 
+function roundRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const rad = Math.min(r, w * 0.5, h * 0.5);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + w - rad, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+  ctx.lineTo(x + w, y + h - rad);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+  ctx.lineTo(x + rad, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+  ctx.lineTo(x, y + rad);
+  ctx.quadraticCurveTo(x, y, x + rad, y);
+  ctx.closePath();
+}
+
 function drawTeardrop(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -737,18 +759,15 @@ export function LiquidHourglass({
       ctx.fillStyle = curDark ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.5)";
       ctx.strokeStyle = glassStroke;
       ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.roundRect(43.5, 76.8, 13, 6.4, 3);
+      roundRectPath(ctx, 43.5, 76.8, 13, 6.4, 3);
       ctx.stroke();
 
       // 7. Sleek rounded top & bottom caps
       ctx.fillStyle = capFill;
       ctx.globalAlpha = 0.85;
-      ctx.beginPath();
-      ctx.roundRect(10, 7, 80, 8, 4);
+      roundRectPath(ctx, 10, 7, 80, 8, 4);
       ctx.fill();
-      ctx.beginPath();
-      ctx.roundRect(10, 145, 80, 8, 4);
+      roundRectPath(ctx, 10, 145, 80, 8, 4);
       ctx.fill();
       ctx.globalAlpha = 1;
 
@@ -772,17 +791,17 @@ export function LiquidHourglass({
           ? `Reversed water hourglass: minus ${reverseSec} seconds`
           : `Hourly black water hourglass: ${minsElapsed} minutes elapsed, ${minsLeft} minutes until reset`
       }
-      className="flex flex-col items-center justify-center gap-1.5 shrink-0 select-none pointer-events-none"
+      className="hourglass-wrap"
     >
       <canvas
         ref={canvasRef}
-        className="w-[clamp(5.25rem,6.5vw,9.5rem)] h-[clamp(8.5rem,10.4vw,15.25rem)] block"
+        className="hourglass-canvas"
         aria-hidden="true"
       />
 
       {isReversed ? (
         <span
-          className="text-[0.75rem] font-semibold tabular-nums whitespace-nowrap leading-none"
+          className="hourglass-rev-label"
           style={{ color: muted }}
         >
           -{reverseSec} sec

@@ -112,15 +112,15 @@ export function ContactSection() {
   return (
     <section id="contact" className="site-section">
       <div className="site-container">
-        <div className="mb-10 md:mb-12" data-reveal="up">
+        <div className="sec-heading-gap stack-xs" data-reveal="up">
           <h2 className="t-h2">{PORTFOLIO.contact.heading}</h2>
-          <p className="t-body-lg tone-muted mt-3">{PORTFOLIO.contact.lead}</p>
+          <p className="t-body-lg tone-muted">{PORTFOLIO.contact.lead}</p>
         </div>
 
         <div className="bento-grid items-stretch">
           {/* Contact Form (7 cols desktop) */}
-          <div className="col-span-1 md:col-span-6 lg:col-span-7 card-base card-neutral" data-reveal="up">
-            <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-5" noValidate>
+          <div className="span-12 lg-span-7 card-base card-neutral" data-reveal="up">
+            <form onSubmit={(e) => void handleSubmit(e)} className="contact-form" noValidate>
               {/* Hidden honeypot */}
               <div className="sr-only" aria-hidden="true">
                 <label htmlFor="c-website">Leave empty</label>
@@ -133,9 +133,9 @@ export function ContactSection() {
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="flex flex-col gap-2">
-                  <label htmlFor="c-name" className="t-small font-medium">
+              <div className="form-row-2">
+                <div className="form-field">
+                  <label htmlFor="c-name" className="form-label">
                     {PORTFOLIO.contact.nameLabel}
                   </label>
                   <input
@@ -143,12 +143,12 @@ export function ContactSection() {
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="h-[56px] rounded-[14px] px-4 bg-[var(--bg)] text-[var(--text)] border-0 text-[1rem]"
+                    className="form-input"
                   />
                 </div>
 
-                <div className="flex flex-col gap-2">
-                  <label htmlFor="c-email" className="t-small font-medium">
+                <div className="form-field">
+                  <label htmlFor="c-email" className="form-label">
                     {PORTFOLIO.contact.emailLabel}
                   </label>
                   <input
@@ -156,13 +156,13 @@ export function ContactSection() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="h-[56px] rounded-[14px] px-4 bg-[var(--bg)] text-[var(--text)] border-0 text-[1rem]"
+                    className="form-input"
                   />
                 </div>
               </div>
 
-              <div className="flex flex-col gap-2">
-                <label htmlFor="c-message" className="t-small font-medium">
+              <div className="form-field">
+                <label htmlFor="c-message" className="form-label">
                   {PORTFOLIO.contact.messageLabel}
                 </label>
                 <textarea
@@ -170,14 +170,14 @@ export function ContactSection() {
                   required
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  className="min-h-[152px] rounded-[14px] p-4 bg-[var(--bg)] text-[var(--text)] border-0 text-[1rem] resize-y"
+                  className="form-textarea"
                 />
               </div>
 
               {status === "success" ? (
                 <p
                   role="status"
-                  className="t-small font-medium rounded-[14px] px-4 py-3 m-0"
+                  className="form-alert"
                   style={{ color: "var(--success-text)", backgroundColor: "var(--success-bg)" }}
                 >
                   {PORTFOLIO.contact.successMessage}
@@ -187,7 +187,7 @@ export function ContactSection() {
               {status === "error" ? (
                 <p
                   role="alert"
-                  className="t-small font-medium rounded-[14px] px-4 py-3 m-0"
+                  className="form-alert"
                   style={{ color: "var(--error-text)", backgroundColor: "var(--error-bg)" }}
                 >
                   {errorText || PORTFOLIO.contact.errorMessage}
@@ -203,7 +203,7 @@ export function ContactSection() {
                   className="btn-primary"
                 >
                   {status === "sending" ? (
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    <Loader2 className="icon-sm animate-spin" aria-hidden="true" />
                   ) : null}
                   <span>{PORTFOLIO.contact.submitLabel}</span>
                 </button>
@@ -212,26 +212,26 @@ export function ContactSection() {
           </div>
 
           {/* Direct Email & Socials (5 cols desktop) */}
-          <div className="col-span-1 md:col-span-6 lg:col-span-5 flex flex-col gap-4" data-reveal="up">
-            <div className="card-base card-inverse flex flex-col justify-between gap-6">
-              <div className="space-y-2">
+          <div className="span-12 lg-span-5 stack-md" data-reveal="up">
+            <div className="card-base card-inverse stack-lg">
+              <div className="stack-sm">
                 <p className="t-small tone-muted">Email</p>
                 <a
                   href={PORTFOLIO.emailHref}
                   data-track="social-email"
-                  className="t-h3 font-medium break-all text-[var(--on-inverse)]"
+                  className="t-h3 contact-email-link"
                 >
                   {PORTFOLIO.email}
                 </a>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="row-wrap">
                 <a
                   href={`mailto:${PORTFOLIO.email}?subject=${encodeURIComponent("Hello Sayandh")}`}
                   data-track="direct-mail"
                   className="btn-secondary btn-on-tone"
                 >
-                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  <Mail className="icon-sm" aria-hidden="true" />
                   <span>Direct mail</span>
                 </a>
                 <a
@@ -242,7 +242,7 @@ export function ContactSection() {
                   className="btn-secondary btn-on-tone"
                 >
                   <span>Gmail</span>
-                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                  <ArrowUpRight className="icon-sm" aria-hidden="true" />
                 </a>
                 <button
                   type="button"
@@ -251,16 +251,16 @@ export function ContactSection() {
                   className="btn-secondary btn-on-tone"
                 >
                   {copied ? (
-                    <Check className="h-4 w-4" aria-hidden="true" />
+                    <Check className="icon-sm" aria-hidden="true" />
                   ) : (
-                    <Copy className="h-4 w-4" aria-hidden="true" />
+                    <Copy className="icon-sm" aria-hidden="true" />
                   )}
                   <span>{copied ? "Copied" : "Copy"}</span>
                 </button>
               </div>
             </div>
 
-            <div className="card-base card-soft flex-1 flex flex-col justify-center gap-2">
+            <div className="card-base card-soft social-card">
               {PORTFOLIO.contact.socials.map((s) => (
                 <a
                   key={s.label}
@@ -268,10 +268,10 @@ export function ContactSection() {
                   target="_blank"
                   rel="noopener noreferrer"
                   data-track={`social-${s.label.toLowerCase()}`}
-                  className="flex items-center justify-between min-h-[48px] px-4 rounded-[14px] hover:bg-[var(--card)] transition-colors text-[1rem] font-medium"
+                  className="social-link"
                 >
                   <span>{s.label}</span>
-                  <ArrowUpRight className="h-4 w-4 text-[var(--link)]" aria-hidden="true" />
+                  <ArrowUpRight className="icon-sm link-icon" aria-hidden="true" />
                 </a>
               ))}
             </div>

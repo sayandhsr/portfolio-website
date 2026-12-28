@@ -38,13 +38,12 @@ export function CurtainLoader() {
   return (
     <div
       aria-hidden="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--inverse)] text-[var(--on-inverse)] pointer-events-none transition-transform duration-[560ms]"
+      className="curtain-loader"
       style={{
         transform: phase === "lift" ? "translateY(-100%)" : "translateY(0)",
-        transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)",
       }}
     >
-      <span className="text-[1.75rem] font-semibold tracking-[-0.03em]">
+      <span className="curtain-loader-text">
         Sayandh Raj
       </span>
     </div>

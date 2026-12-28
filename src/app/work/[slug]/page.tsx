@@ -32,19 +32,16 @@ export default async function ProjectPage(props: {
   const next = getNextProject(slug);
 
   return (
-    <article className="site-container pt-[76px] md:pt-[84px] pb-14 flex flex-col gap-8 md:gap-10">
+    <article className="site-container case-page">
       <div>
-        <Link
-          href="/#work"
-          className="inline-flex items-center gap-2 min-h-[44px] text-[0.9375rem] font-medium text-[var(--muted)] hover:text-[var(--text)]"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        <Link href="/#work" className="case-back-link">
+          <ArrowLeft className="icon-sm" aria-hidden="true" />
           <span>{PORTFOLIO.caseStudy.backLabel}</span>
         </Link>
       </div>
 
-      <header className="space-y-6">
-        <div className="flex flex-wrap gap-2">
+      <header className="stack-lg">
+        <div className="pill-group">
           {project.tags.map((tag) => (
             <span key={tag} className="pill-tag">
               {tag}
@@ -52,10 +49,10 @@ export default async function ProjectPage(props: {
           ))}
         </div>
 
-        <h1 className="t-display m-0">{project.title}</h1>
-        <p className="t-body-lg tone-muted m-0">{project.summary}</p>
+        <h1 className="t-display" style={{ margin: 0 }}>{project.title}</h1>
+        <p className="t-body-lg tone-muted">{project.summary}</p>
 
-        <div className="flex flex-wrap gap-3 pt-2">
+        <div className="row-wrap">
           <a
             href={project.repoUrl}
             target="_blank"
@@ -63,7 +60,7 @@ export default async function ProjectPage(props: {
             className="btn-primary"
           >
             <span>{PORTFOLIO.caseStudy.codeLabel}</span>
-            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            <ArrowUpRight className="icon-sm" aria-hidden="true" />
           </a>
           {project.demoUrl ? (
             <a
@@ -73,13 +70,13 @@ export default async function ProjectPage(props: {
               className="btn-secondary"
             >
               <span>{PORTFOLIO.caseStudy.demoLabel}</span>
-              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              <ArrowUpRight className="icon-sm" aria-hidden="true" />
             </a>
           ) : null}
         </div>
       </header>
 
-      <div className="cover-sheen relative rounded-[24px] overflow-hidden aspect-[16/9] bg-[var(--card)] liquid-card">
+      <div className="project-cover cover-sheen liquid-card" style={{ borderRadius: "1.5rem" }}>
         <Image
           src={project.cover}
           alt={project.coverAlt}
@@ -93,21 +90,21 @@ export default async function ProjectPage(props: {
       {project.problem || project.approach || project.result ? (
         <div className="bento-grid">
           {project.problem ? (
-            <section className="col-span-1 md:col-span-2 lg:col-span-4 card-base card-neutral space-y-3">
-              <h2 className="t-h3 m-0">{PORTFOLIO.caseStudy.problemHeading}</h2>
-              <p className="t-body tone-muted m-0">{project.problem}</p>
+            <section className="span-4 card-base card-neutral stack-sm">
+              <h2 className="t-h3">{PORTFOLIO.caseStudy.problemHeading}</h2>
+              <p className="t-body tone-muted">{project.problem}</p>
             </section>
           ) : null}
           {project.approach ? (
-            <section className="col-span-1 md:col-span-2 lg:col-span-4 card-base card-soft space-y-3">
-              <h2 className="t-h3 m-0">{PORTFOLIO.caseStudy.approachHeading}</h2>
-              <p className="t-body tone-muted m-0">{project.approach}</p>
+            <section className="span-4 card-base card-soft stack-sm">
+              <h2 className="t-h3">{PORTFOLIO.caseStudy.approachHeading}</h2>
+              <p className="t-body tone-muted">{project.approach}</p>
             </section>
           ) : null}
           {project.result ? (
-            <section className="col-span-1 md:col-span-2 lg:col-span-4 card-base card-inverse space-y-3">
-              <h2 className="t-h3 m-0">{PORTFOLIO.caseStudy.resultHeading}</h2>
-              <p className="t-body tone-muted m-0">{project.result}</p>
+            <section className="span-4 card-base card-inverse stack-sm">
+              <h2 className="t-h3">{PORTFOLIO.caseStudy.resultHeading}</h2>
+              <p className="t-body tone-muted">{project.result}</p>
             </section>
           ) : null}
         </div>
@@ -115,13 +112,13 @@ export default async function ProjectPage(props: {
 
       <Link
         href={`/work/${next.slug}`}
-        className="card-base card-accent liquid-sheen flex flex-col sm:flex-row sm:items-center justify-between gap-6 no-underline"
+        className="card-base card-accent liquid-sheen case-next-card"
       >
-        <div className="relative z-10 space-y-1">
+        <div className="stack-xs" style={{ position: "relative", zIndex: 2 }}>
           <span className="t-small tone-muted">{PORTFOLIO.caseStudy.nextHeading}</span>
-          <h2 className="t-h2 m-0 text-[var(--on-accent)]">{next.title}</h2>
+          <h2 className="t-h2" style={{ color: "var(--on-accent)" }}>{next.title}</h2>
         </div>
-        <ArrowRight className="relative z-10 h-7 w-7 shrink-0 text-[var(--on-accent)]" aria-hidden="true" />
+        <ArrowRight className="icon-xl" style={{ position: "relative", zIndex: 2, color: "var(--on-accent)" }} aria-hidden="true" />
       </Link>
     </article>
   );

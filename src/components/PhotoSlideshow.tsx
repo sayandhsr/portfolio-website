@@ -189,10 +189,7 @@ export function PhotoSlideshow() {
   const currentPhoto = GALLERY_PHOTOS[activeReal];
 
   return (
-    <div
-      ref={rootRef}
-      className="w-full space-y-5"
-    >
+    <div ref={rootRef} className="ss-root">
       {/* Full-width free-standing infinite track — no box, frame, border, or panel */}
       <div
         ref={viewportRef}
@@ -208,13 +205,12 @@ export function PhotoSlideshow() {
         role="region"
         aria-roledescription="carousel"
         aria-label="Event and hackathon photos"
-        className="w-full overflow-x-hidden select-none touch-pan-y cursor-grab active:cursor-grabbing py-2"
+        className="ss-viewport"
       >
         <div
           onTransitionEnd={handleTrackTransitionEnd}
-          className="flex items-center gap-4 w-max"
+          className="ss-track"
           style={{
-            height: "clamp(220px, 50vh, 720px)",
             transform: `translate3d(${trackOffset + dragDelta}px, 0, 0)`,
             transition:
               isDragging || !animateSlide
@@ -224,7 +220,6 @@ export function PhotoSlideshow() {
         >
           {loopSlides.map((photo, idx) => {
             const isCurrent = idx === virtualIdx;
-            const aspect = photo.width / photo.height;
             return (
               <button
                 key={photo.key}
@@ -246,14 +241,13 @@ export function PhotoSlideshow() {
                 }}
                 aria-label={`View photo ${photo.realIdx + 1}: ${photo.caption}`}
                 data-track={`photo-${photo.id}`}
-                className="relative shrink-0 flex items-center justify-center rounded-[16px] overflow-hidden border-0 p-0 bg-transparent cursor-pointer"
+                className="ss-slide"
                 style={{
                   // Preserve each photo's exact natural aspect ratio tightly with zero cropping or letterboxing
-                  width: `min(84vw, calc(clamp(220px, 50vh, 720px) * ${aspect.toFixed(4)}))`,
-                  height: "auto",
+                  width: "auto",
+                  height: "100%",
                   maxHeight: "100%",
                   aspectRatio: `${photo.width} / ${photo.height}`,
-                  alignSelf: "center",
                   transform: isCurrent ? "scale(1)" : "scale(0.92)",
                   opacity: isCurrent ? 1 : 0.62,
                   transition:
@@ -271,7 +265,7 @@ export function PhotoSlideshow() {
                   draggable={false}
                   loading={idx >= count - 2 && idx <= count + 2 ? "eager" : "lazy"}
                   onLoad={measureCenter}
-                  className="block w-full h-full object-cover object-top rounded-[16px] pointer-events-none"
+                  className="ss-img"
                 />
               </button>
             );
@@ -280,60 +274,57 @@ export function PhotoSlideshow() {
       </div>
 
       {/* Subtle 5-second progress bar + Caption below image + Controls */}
-      <div className="site-container space-y-3">
-        <div
-          aria-hidden="true"
-          className="w-full h-[2px] rounded-full bg-[var(--card-2)] overflow-hidden"
-        >
+      <div className="site-container stack-sm">
+        <div aria-hidden="true" className="ss-progress-rail">
           {!paused && !isDragging && viewerIdx === null ? (
             <div
               key={activeReal}
-              className="slide-progress-bar h-full w-full bg-[var(--link)]"
+              className="slide-progress-bar ss-progress-fill"
             />
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-4">
-        <p className="t-body font-medium text-[var(--text)] m-0">
-          {currentPhoto.caption}
-        </p>
+        <div className="ss-controls-row">
+          <p className="t-body" style={{ fontWeight: 500, color: "var(--text)" }}>
+            {currentPhoto.caption}
+          </p>
 
-        <div className="flex items-center gap-2">
-          <span className="t-small tabular-nums tone-muted mr-2">
-            {activeReal + 1} / {count}
-          </span>
+          <div className="ss-controls">
+            <span className="ss-counter">
+              {activeReal + 1} / {count}
+            </span>
 
-          <button
-            type="button"
-            onClick={() => setPaused((p) => !p)}
-            aria-label={paused ? "Play slideshow" : "Pause slideshow"}
-            className="inline-flex items-center justify-center h-[44px] w-[44px] rounded-full bg-[var(--card)] text-[var(--text)] hover:bg-[var(--card-2)] border-0 cursor-pointer"
-          >
-            {paused ? (
-              <Play className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Pause className="h-4 w-4" aria-hidden="true" />
-            )}
-          </button>
+            <button
+              type="button"
+              onClick={() => setPaused((p) => !p)}
+              aria-label={paused ? "Play slideshow" : "Pause slideshow"}
+              className="ss-btn"
+            >
+              {paused ? (
+                <Play className="icon-sm" aria-hidden="true" />
+              ) : (
+                <Pause className="icon-sm" aria-hidden="true" />
+              )}
+            </button>
 
-          <button
-            type="button"
-            onClick={() => step(-1)}
-            aria-label="Previous photo"
-            className="inline-flex items-center justify-center h-[44px] w-[44px] rounded-full bg-[var(--card)] text-[var(--text)] hover:bg-[var(--card-2)] border-0 cursor-pointer"
-          >
-            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          </button>
+            <button
+              type="button"
+              onClick={() => step(-1)}
+              aria-label="Previous photo"
+              className="ss-btn"
+            >
+              <ChevronLeft className="icon-sm" aria-hidden="true" />
+            </button>
 
-          <button
-            type="button"
-            onClick={() => step(1)}
-            aria-label="Next photo"
-            className="inline-flex items-center justify-center h-[44px] w-[44px] rounded-full bg-[var(--card)] text-[var(--text)] hover:bg-[var(--card-2)] border-0 cursor-pointer"
-          >
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => step(1)}
+              aria-label="Next photo"
+              className="ss-btn"
+            >
+              <ChevronRight className="icon-sm" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -346,16 +337,16 @@ export function PhotoSlideshow() {
           onClick={(e) => {
             if (e.target === e.currentTarget) setViewerIdx(null);
           }}
-          className="fixed inset-0 z-50 bg-black/92 flex flex-col items-center justify-center p-4 sm:p-8 gap-4"
+          className="ss-viewer"
         >
           <button
             ref={viewerCloseRef}
             type="button"
             onClick={() => setViewerIdx(null)}
             aria-label="Close full-screen photo"
-            className="absolute top-4 right-4 h-[48px] w-[48px] rounded-full bg-white/15 text-white hover:bg-white/25 flex items-center justify-center border-0 cursor-pointer"
+            className="ss-viewer-close"
           >
-            <X className="h-5 w-5" aria-hidden="true" />
+            <X className="icon-lg" aria-hidden="true" />
           </button>
 
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -364,21 +355,21 @@ export function PhotoSlideshow() {
             alt={GALLERY_PHOTOS[viewerIdx].alt}
             width={GALLERY_PHOTOS[viewerIdx].width}
             height={GALLERY_PHOTOS[viewerIdx].height}
-            className="max-w-[92vw] max-h-[78vh] w-auto h-auto object-contain rounded-[12px]"
+            className="ss-viewer-img"
           />
 
-          <div className="flex items-center gap-4 text-white">
+          <div className="ss-viewer-bar">
             <button
               type="button"
               onClick={() => setViewerIdx((viewerIdx - 1 + count) % count)}
               aria-label="Previous image"
-              className="h-[44px] w-[44px] rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center border-0 cursor-pointer text-white"
+              className="ss-viewer-btn"
             >
-              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+              <ChevronLeft className="icon-lg" aria-hidden="true" />
             </button>
-            <div className="text-center">
-              <p className="t-body m-0">{GALLERY_PHOTOS[viewerIdx].caption}</p>
-              <p className="t-small opacity-75 m-0 tabular-nums">
+            <div style={{ textAlign: "center" }}>
+              <p className="t-body" style={{ color: "#FFFFFF" }}>{GALLERY_PHOTOS[viewerIdx].caption}</p>
+              <p className="t-small tabular-nums" style={{ color: "rgba(255,255,255,0.75)" }}>
                 {viewerIdx + 1} / {count}
               </p>
             </div>
@@ -386,9 +377,9 @@ export function PhotoSlideshow() {
               type="button"
               onClick={() => setViewerIdx((viewerIdx + 1) % count)}
               aria-label="Next image"
-              className="h-[44px] w-[44px] rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center border-0 cursor-pointer text-white"
+              className="ss-viewer-btn"
             >
-              <ChevronRight className="h-5 w-5" aria-hidden="true" />
+              <ChevronRight className="icon-lg" aria-hidden="true" />
             </button>
           </div>
         </div>

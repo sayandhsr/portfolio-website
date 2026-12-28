@@ -116,12 +116,9 @@ export function ScrollRail() {
   return (
     <>
       {/* 1. Flush 3px right-edge progress thread — never overlaps any card or text */}
-      <div
-        aria-hidden="true"
-        className="fixed top-0 bottom-0 right-0 w-[3px] z-30 pointer-events-none"
-      >
+      <div aria-hidden="true" className="scroll-thread">
         <div
-          className="w-full h-full origin-top transition-transform duration-75"
+          className="scroll-thread-fill"
           style={{
             backgroundColor: "var(--link)",
             opacity: 0.72,
@@ -133,15 +130,11 @@ export function ScrollRail() {
       {/* 2. Floating bottom-centre compact chapter dock (hidden on hero & mobile) */}
       <nav
         aria-label="Page scroll navigator"
-        className={`hidden sm:flex fixed bottom-5 left-1/2 -translate-x-1/2 z-30 flex-col items-center gap-2 transition-all duration-300 ${
-          visible
-            ? "opacity-100 translate-y-0 pointer-events-auto"
-            : "opacity-0 translate-y-4 pointer-events-none"
-        }`}
+        className={`scroll-dock${visible ? " is-visible" : ""}`}
       >
         {/* Expandable chapter menu */}
         {menuOpen && isHome ? (
-          <div className="liquid-glass flex flex-wrap items-center justify-center gap-1 p-2 rounded-[20px] max-w-[90vw]">
+          <div className="liquid-glass scroll-dock-menu">
             {HOME_CHAPTERS.map((ch) => {
               const isAct = activeId === ch.id;
               return (
@@ -149,7 +142,7 @@ export function ScrollRail() {
                   key={ch.id}
                   type="button"
                   onClick={() => jumpTo(ch.id)}
-                  className="px-3 h-8 rounded-full text-[0.8125rem] font-medium border-0 cursor-pointer transition-colors"
+                  className="scroll-dock-menu-btn"
                   style={{
                     backgroundColor: isAct ? "var(--accent)" : "transparent",
                     color: isAct ? "var(--on-accent)" : "var(--text)",
@@ -163,7 +156,7 @@ export function ScrollRail() {
         ) : null}
 
         {/* Main sleek liquid glass pill dock */}
-        <div className="liquid-glass flex items-center gap-3 h-[44px] pl-3.5 pr-2 rounded-full select-none">
+        <div className="liquid-glass scroll-dock-pill">
           {/* Active section label / menu toggle */}
           {isHome ? (
             <button
@@ -171,18 +164,21 @@ export function ScrollRail() {
               onClick={() => setMenuOpen((o) => !o)}
               aria-expanded={menuOpen}
               aria-label="Toggle section jumper"
-              className="inline-flex items-center gap-1.5 border-0 bg-transparent text-[var(--text)] text-[0.8125rem] font-semibold cursor-pointer whitespace-nowrap p-0"
+              className="scroll-dock-label-btn"
             >
               <span>{activeLabel}</span>
               <ChevronUp
-                className={`h-3.5 w-3.5 text-[var(--muted)] transition-transform duration-200 ${
-                  menuOpen ? "rotate-180" : ""
-                }`}
+                className="icon-xs"
+                style={{
+                  color: "var(--muted)",
+                  transform: menuOpen ? "rotate(180deg)" : "rotate(0deg)",
+                  transition: "transform 200ms ease",
+                }}
                 aria-hidden="true"
               />
             </button>
           ) : (
-            <span className="text-[0.8125rem] font-semibold text-[var(--text)] whitespace-nowrap">
+            <span className="scroll-dock-label">
               {activeLabel}
             </span>
           )}
@@ -204,11 +200,11 @@ export function ScrollRail() {
               if (e.key === "ArrowRight") window.scrollBy({ top: 220, behavior: "smooth" });
               if (e.key === "ArrowLeft") window.scrollBy({ top: -220, behavior: "smooth" });
             }}
-            className="relative h-5 w-28 md:w-36 flex items-center cursor-ew-resize"
+            className="scroll-dock-slider"
           >
-            <span className="w-full h-[3px] rounded-full bg-[var(--card-2)] overflow-hidden block">
+            <span className="scroll-dock-track">
               <span
-                className="block h-full w-full rounded-full origin-left"
+                className="scroll-dock-bar"
                 style={{
                   backgroundColor: "var(--link)",
                   transform: `scaleX(${progress})`,
@@ -217,7 +213,7 @@ export function ScrollRail() {
             </span>
             <span
               aria-hidden="true"
-              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-2.5 w-2.5 rounded-full pointer-events-none"
+              className="scroll-dock-thumb"
               style={{
                 left: `${pctNum}%`,
                 backgroundColor: "var(--accent)",
@@ -225,7 +221,7 @@ export function ScrollRail() {
             />
           </div>
 
-          <span className="text-[0.75rem] font-medium tabular-nums tone-muted w-[3ch] text-right">
+          <span className="scroll-dock-pct">
             {pctDisplay}%
           </span>
 
@@ -233,13 +229,9 @@ export function ScrollRail() {
             type="button"
             onClick={() => jumpTo("top")}
             aria-label="Scroll back to top"
-            className="h-7 w-7 rounded-full flex items-center justify-center border-0 cursor-pointer transition-transform hover:scale-110"
-            style={{
-              backgroundColor: "var(--card-2)",
-              color: "var(--text)",
-            }}
+            className="scroll-dock-top"
           >
-            <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+            <ArrowUp className="icon-xs" aria-hidden="true" />
           </button>
         </div>
       </nav>

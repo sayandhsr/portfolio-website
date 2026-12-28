@@ -23,20 +23,20 @@ export function ProjectCard({ project, spanClass, toneClass }: ProjectCardProps)
     <article
       data-reveal="up"
       data-tilt
-      className={`project-card card-glare relative ${spanClass} card-base ${toneClass} flex flex-col justify-between gap-6`}
+      className={`project-card card-glare ${spanClass} card-base ${toneClass}`}
     >
       {/* Stretched link making the whole card open its case study */}
       <Link
         href={`/work/${project.slug}`}
         aria-label={`Open case study for ${project.title}`}
-        className="absolute inset-0 z-0 rounded-[inherit]"
+        className="project-stretched-link"
       />
 
       <div
         data-cover-reveal
-        className="cover-sheen relative rounded-[16px] overflow-hidden aspect-[16/9] bg-[var(--card-2)] pointer-events-none"
+        className="project-cover cover-sheen"
       >
-        <div data-cover-parallax className="absolute inset-[-6%]">
+        <div data-cover-parallax className="hero-art-layer">
           <Image
             src={project.cover}
             alt={project.coverAlt}
@@ -47,14 +47,14 @@ export function ProjectCard({ project, spanClass, toneClass }: ProjectCardProps)
         </div>
       </div>
 
-      <div className="relative z-10 flex flex-col gap-4 flex-1 justify-between pointer-events-none">
-        <div className="space-y-2">
-          <h3 className="t-h3 m-0">{project.title}</h3>
-          <p className="t-body tone-muted m-0">{project.summary}</p>
+      <div className="project-body">
+        <div className="stack-sm">
+          <h3 className="t-h3">{project.title}</h3>
+          <p className="t-body tone-muted">{project.summary}</p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-          <div className="flex flex-wrap gap-2">
+        <div className="project-footer">
+          <div className="pill-group">
             {project.tags.slice(0, 3).map((tag) => (
               <span key={tag} className="pill-tag">
                 {tag}
@@ -62,15 +62,15 @@ export function ProjectCard({ project, spanClass, toneClass }: ProjectCardProps)
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 pointer-events-auto">
+          <div className="project-links">
             <a
               href={project.repoUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 min-h-[44px] text-[0.9375rem] font-medium whitespace-nowrap underline underline-offset-4 decoration-current/40 hover:decoration-current"
+              className="project-action-link"
             >
               <span>{PORTFOLIO.work.codeLabel}</span>
-              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              <ArrowUpRight className="icon-sm" aria-hidden="true" />
             </a>
 
             {project.demoUrl ? (
@@ -78,19 +78,19 @@ export function ProjectCard({ project, spanClass, toneClass }: ProjectCardProps)
                 href={project.demoUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 min-h-[44px] text-[0.9375rem] font-medium whitespace-nowrap underline underline-offset-4 decoration-current/40 hover:decoration-current"
+                className="project-action-link"
               >
                 <span>{PORTFOLIO.work.demoLabel}</span>
-                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                <ArrowUpRight className="icon-sm" aria-hidden="true" />
               </a>
             ) : null}
 
             <Link
               href={`/work/${project.slug}`}
-              className="inline-flex items-center gap-1 min-h-[44px] text-[0.9375rem] font-medium whitespace-nowrap"
+              className="project-action-link plain"
             >
               <span>{PORTFOLIO.work.cta}</span>
-              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              <ArrowUpRight className="icon-sm" aria-hidden="true" />
             </Link>
           </div>
         </div>
