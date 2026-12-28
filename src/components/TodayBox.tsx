@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { resolveTodayBox, type DayThemeKey, type ResolvedToday } from "@/content/special-days";
 import { useTheme } from "./ThemeProvider";
+import { LiquidHourglass } from "./LiquidHourglass";
 
 /**
  * Minimalist geometric SVG artwork unique to every festival and season theme.
@@ -234,10 +235,10 @@ export function TodayBox() {
       className="relative w-full h-full min-h-[196px] sm:min-h-[216px] xl:min-h-[252px] rounded-[20px] md:rounded-[24px] p-5 xl:p-6 flex flex-col justify-between gap-5 overflow-hidden transition-colors duration-300"
       style={{ backgroundColor: bg, color: fg }}
     >
-      {/* Bespoke seasonal/festival vector motif */}
+      {/* Bespoke seasonal/festival vector motif (positioned clear of the hourglass) */}
       <div
         aria-hidden="true"
-        className="absolute right-2 bottom-2 pointer-events-none select-none"
+        className="absolute right-16 bottom-3 pointer-events-none select-none opacity-75"
         style={{ color: accent }}
       >
         <DayMotif theme={today.theme} animate={animateMotif} />
@@ -266,13 +267,22 @@ export function TodayBox() {
         </span>
       </div>
 
-      <div className="relative z-10 space-y-1.5 max-w-[88%]">
-        <p className="t-h3 m-0" style={{ color: fg }}>
-          {today.title}
-        </p>
-        <p className="t-small m-0" style={{ color: muted }}>
-          {today.line}
-        </p>
+      <div className="relative z-10 flex items-end justify-between gap-3">
+        <div className="space-y-1.5 min-w-0">
+          <p className="t-h3 m-0" style={{ color: fg }}>
+            {today.title}
+          </p>
+          <p className="t-small m-0" style={{ color: muted }}>
+            {today.line}
+          </p>
+        </div>
+
+        <LiquidHourglass
+          timeLabel={today.timeLabel}
+          accent={accent}
+          ink={fg}
+          isDark={siteTheme === "dark"}
+        />
       </div>
     </aside>
   );
