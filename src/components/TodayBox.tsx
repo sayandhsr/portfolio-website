@@ -284,7 +284,6 @@ export function TodayBox() {
       <div className="relative z-10 flex items-center justify-center shrink-0">
         <LiquidHourglass
           timeLabel={today.timeLabel}
-          accent={accent}
           ink={fg}
           muted={muted}
           isDark={siteTheme === "dark"}
