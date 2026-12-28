@@ -19,7 +19,7 @@ type RangeId = "today" | "7d" | "30d" | "90d" | "custom";
 
 interface StatsResponse {
   range: string;
-  storeMode: "upstash" | "supabase" | "local-json" | "tmp-ephemeral";
+  storeMode: "local-json" | "tmp-ephemeral";
   kpis: {
     visitors: number;
     visitorsDelta: number | null;
@@ -493,13 +493,9 @@ export function AdminDashboard({
         <div className="space-y-1">
           <h1 className="t-h2 m-0">Admin dashboard</h1>
           <p className="t-small tone-muted m-0">
-            {stats?.storeMode === "upstash"
-              ? "Connected to Upstash Redis (persistent cloud storage)"
-              : stats?.storeMode === "supabase"
-              ? "Connected to Supabase (persistent cloud database)"
-              : stats?.storeMode === "tmp-ephemeral"
-              ? "Temporary serverless storage (/tmp) — connect Upstash Redis or Supabase in Vercel for permanent messages & analytics"
-              : "Local JSON storage (.data/portfolio-store.json)"}
+            {stats?.storeMode === "tmp-ephemeral"
+              ? "File storage (/tmp/portfolio-store.json) — messages auto-delete after 30 days (the file is kept)."
+              : "File storage (.data/portfolio-store.json) — messages auto-delete after 30 days (the file is kept)."}
           </p>
         </div>
 

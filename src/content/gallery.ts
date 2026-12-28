@@ -9,9 +9,9 @@ export interface GalleryPhoto {
 
 /**
  * All 7 event and hackathon photos shared by Sayandh Raj, stored in `public/photos/`.
- * Exact natural dimensions are recorded so every slide renders at its own
- * independent aspect ratio (portrait 3:4, landscape 3:2, landscape 4:3)
- * with zero cropping or stretching.
+ * Ordered so similar shots and same-event photos never sit side by side
+ * (including across the circular wrap from slide 7 back to slide 1), while every
+ * photo keeps its exact natural aspect ratio.
  */
 export const GALLERY_PHOTOS: GalleryPhoto[] = [
   {
@@ -27,14 +27,6 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
     src: "/photos/hackathon-planning.jpg",
     alt: "Two team members in Smart India Hackathon shirts sketching ideas on paper at a table",
     caption: "Planning the solution",
-    width: 2000,
-    height: 1333,
-  },
-  {
-    id: "hackathon-teamwork",
-    src: "/photos/hackathon-teamwork.jpg",
-    alt: "Two team members working closely together at a laptop during the hackathon",
-    caption: "Working through it together",
     width: 2000,
     height: 1333,
   },
@@ -55,19 +47,27 @@ export const GALLERY_PHOTOS: GalleryPhoto[] = [
     height: 1800,
   },
   {
-    id: "quantumx-closing",
-    src: "/photos/quantumx-3496.jpg",
-    alt: "Group photo of participants on stage during the QuantumX and TinkerHub event",
-    caption: "QuantumX and TinkerHub",
-    width: 1800,
-    height: 1350,
-  },
-  {
     id: "projectx-minerva",
     src: "/photos/projectx-minerva.jpg",
     alt: "Group photo in front of auditorium screens displaying ProjectXMinerva at Vyuham '26",
     caption: "ProjectXMinerva — Vyuham '26",
     width: 2000,
     height: 1500,
+  },
+  {
+    id: "hackathon-teamwork",
+    src: "/photos/hackathon-teamwork.jpg",
+    alt: "Two team members working closely together at a laptop during the hackathon",
+    caption: "Working through it together",
+    width: 2000,
+    height: 1333,
+  },
+  {
+    id: "quantumx-closing",
+    src: "/photos/quantumx-3496.jpg",
+    alt: "Group photo of participants on stage during the QuantumX and TinkerHub event",
+    caption: "QuantumX and TinkerHub",
+    width: 1800,
+    height: 1350,
   },
 ];
