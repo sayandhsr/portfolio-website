@@ -211,7 +211,7 @@ export function TodayBox() {
     return (
       <div
         aria-label="Today in Bengaluru"
-        className="w-full h-full min-h-[196px] sm:min-h-[216px] xl:min-h-[252px] rounded-[20px] md:rounded-[24px] bg-[var(--card)] p-5 xl:p-6 flex flex-col justify-between"
+        className="w-full h-full min-h-[212px] sm:min-h-[232px] xl:min-h-[256px] rounded-[20px] md:rounded-[24px] bg-[var(--card)] p-5 xl:p-6 flex flex-col justify-between"
       >
         <div className="h-4 w-28 rounded-full bg-[var(--card-2)]" />
         <div className="space-y-2">
@@ -232,19 +232,20 @@ export function TodayBox() {
     <aside
       aria-label="Today in Bengaluru"
       data-day-theme={today.theme}
-      className="relative w-full h-full min-h-[196px] sm:min-h-[216px] xl:min-h-[252px] rounded-[20px] md:rounded-[24px] p-5 xl:p-6 flex flex-col justify-between gap-5 overflow-hidden transition-colors duration-300"
+      className="relative w-full h-full min-h-[212px] sm:min-h-[232px] xl:min-h-[256px] rounded-[20px] md:rounded-[24px] p-5 xl:p-6 flex items-stretch justify-between gap-4 overflow-hidden transition-colors duration-300"
       style={{ backgroundColor: bg, color: fg }}
     >
-      {/* Bespoke seasonal/festival vector motif (positioned clear of the hourglass) */}
+      {/* Bespoke seasonal/festival vector motif (subtle behind left side, clear of hourglass) */}
       <div
         aria-hidden="true"
-        className="absolute right-16 bottom-3 pointer-events-none select-none opacity-75"
+        className="absolute -left-2 -bottom-2 pointer-events-none select-none opacity-45"
         style={{ color: accent }}
       >
         <DayMotif theme={today.theme} animate={animateMotif} />
       </div>
 
-      <div className="relative z-10 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+      {/* Left column: badge, date, live time, title, line */}
+      <div className="relative z-10 flex-1 min-w-0 flex flex-col justify-between gap-4">
         <div className="space-y-1 min-w-0">
           <span
             className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[0.75rem] font-semibold tracking-[0.01em]"
@@ -255,20 +256,21 @@ export function TodayBox() {
           >
             {today.badge}
           </span>
-          <p className="t-small font-medium m-0 pt-1" style={{ color: muted }}>
+          <p
+            className="text-[1.125rem] xl:text-[1.25rem] font-semibold tabular-nums whitespace-nowrap m-0 pt-1.5"
+            style={{ color: fg }}
+          >
+            {today.timeLabel}
+          </p>
+          <p className="t-small font-medium m-0" style={{ color: muted }}>
             {today.dateLabel}
           </p>
           <p className="t-small m-0" style={{ color: muted }}>
             Bengaluru time
           </p>
         </div>
-        <span className="text-[1rem] xl:text-[1.125rem] font-semibold tabular-nums whitespace-nowrap shrink-0" style={{ color: fg }}>
-          {today.timeLabel}
-        </span>
-      </div>
 
-      <div className="relative z-10 flex items-end justify-between gap-3">
-        <div className="space-y-1.5 min-w-0">
+        <div className="space-y-1">
           <p className="t-h3 m-0" style={{ color: fg }}>
             {today.title}
           </p>
@@ -276,11 +278,15 @@ export function TodayBox() {
             {today.line}
           </p>
         </div>
+      </div>
 
+      {/* Right column: tall gyro-reactive liquid hourglass */}
+      <div className="relative z-10 flex items-center justify-center shrink-0">
         <LiquidHourglass
           timeLabel={today.timeLabel}
           accent={accent}
           ink={fg}
+          muted={muted}
           isDark={siteTheme === "dark"}
         />
       </div>

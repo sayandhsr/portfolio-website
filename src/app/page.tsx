@@ -73,7 +73,7 @@ export default function HomePage() {
             <aside
               aria-label="Current availability status"
               data-tilt
-              className="card-glare liquid-card liquid-sheen relative w-full h-full min-h-[196px] sm:min-h-[216px] xl:min-h-[252px] rounded-[20px] md:rounded-[24px] bg-[var(--card)] text-[var(--text)] p-5 xl:p-6 flex flex-col justify-between gap-5"
+              className="card-glare liquid-card liquid-sheen relative w-full h-full min-h-[212px] sm:min-h-[232px] xl:min-h-[256px] rounded-[20px] md:rounded-[24px] bg-[var(--card)] text-[var(--text)] p-5 xl:p-6 flex flex-col justify-between gap-5"
             >
               <div className="flex items-center justify-between gap-3">
                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[0.75rem] font-semibold tracking-[0.01em] bg-[var(--card-2)] text-[var(--text)]">
