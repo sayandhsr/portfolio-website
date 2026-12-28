@@ -23,12 +23,18 @@ function parseHourSeconds(timeLabel: string): number {
 }
 
 /**
- * Large interactive gyro-reactive liquid hourglass tied to the real hour (Asia/Kolkata).
- * - Upright: upper bulb drains minute-by-minute, resetting every hour (:00:00).
- * - Tilting phone (gyro `gamma`) or moving mouse (PC) tilts & sloshes the liquid realistically.
- * - Flipping the phone upside down (`|beta| > 105°`) OR tapping/clicking the hourglass flips it 180°:
- *   gravity reverses the liquid back through the neck and displays a live negative countdown
- *   (`-1 sec`, `-2 sec`, ..., `-60 sec`, etc.) until flipped back upright.
+ * Large interactive gyro-reactive liquid hourglass with TRUE Earth-gravity physics:
+ *
+ * - Upright (normal): upper bulb (`topClip`) drains down into lower bulb (`botClip`).
+ * - Physically rotated device 180° upside down (`gravityFlipped`):
+ *     * Glass stays fixed to the screen (`0°`), because YOU rotated the phone!
+ *     * Real gravity now points toward the top edge of the screen (Earth DOWN),
+ *       so liquid in the lower bulb (`botClip`, now physically on top) drains
+ *       into the upper bulb (`topClip`, now physically on bottom) with droplets
+ *       falling straight toward Earth, and time counts `-1 sec`, `-2 sec`, ...
+ * - Tap/click flip on stationary PC/laptop (`tapFlipped`):
+ *     * Visually rotates the glass `180°` so the bottom bulb moves to the top,
+ *       and drains downward into the opposite bulb with `-1 sec`, `-2 sec`, ...
  */
 export function LiquidHourglass({
   timeLabel,
@@ -43,8 +49,11 @@ export function LiquidHourglass({
   const botClipId = `hg-bot-${safeId}`;
   const streamGradId = `hg-grad-${safeId}`;
 
-  const [flipped, setFlipped] = useState(false);
+  const [gravityFlipped, setGravityFlipped] = useState(false);
+  const [tapFlipped, setTapFlipped] = useState(false);
   const [reverseSec, setReverseSec] = useState(0);
+
+  const isReversed = gravityFlipped !== tapFlipped; // XOR: flipping an upside-down phone restores normal flow
 
   const glassGroupRef = useRef<SVGGElement>(null);
   const topLiquidRef = useRef<SVGPathElement>(null);
@@ -56,80 +65,122 @@ export function LiquidHourglass({
   const streamRef = useRef<SVGLineElement>(null);
 
   const baseSecRef = useRef(0);
-  const flippedRef = useRef(false);
+  const gravityFlippedRef = useRef(false);
+  const tapFlippedRef = useRef(false);
   const reverseSecRef = useRef(0);
   const targetTiltRef = useRef(0);
-  const hasGyroRef = useRef(false);
-  const manualFlipRef = useRef(false);
+  const hasSensorRef = useRef(false);
 
-  // Sync live hour seconds when not flipped
   useEffect(() => {
     baseSecRef.current = parseHourSeconds(timeLabel);
   }, [timeLabel]);
 
   useEffect(() => {
-    flippedRef.current = flipped;
-  }, [flipped]);
+    gravityFlippedRef.current = gravityFlipped;
+  }, [gravityFlipped]);
 
-  // While flipped upside down, drain backward & count -1 sec, -2 sec, ..., -60 sec ...
   useEffect(() => {
-    if (!flipped) return;
+    tapFlippedRef.current = tapFlipped;
+  }, [tapFlipped]);
+
+  // Count negative seconds (-1 sec, -2 sec, ..., -60 sec ...) whenever flow is reversed
+  useEffect(() => {
+    if (!isReversed) return;
     const timer = window.setInterval(() => {
       reverseSecRef.current += 1;
       setReverseSec(reverseSecRef.current);
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [flipped]);
+  }, [isReversed]);
 
-  // Real gyroscope tilt (`gamma`) & upside-down flip detection (`beta`) + desktop pointer fallback
+  // Real gravity sensors (`devicemotion`, `deviceorientation`, `screen.orientation`) + PC mouse tilt
   useEffect(() => {
+    const applyGravityFlip = (shouldFlip: boolean) => {
+      if (gravityFlippedRef.current !== shouldFlip) {
+        gravityFlippedRef.current = shouldFlip;
+        reverseSecRef.current = 0;
+        setReverseSec(0);
+        setGravityFlipped(shouldFlip);
+      }
+    };
+
+    // 1. Best accuracy: raw accelerometer gravity vector (works at any orientation/platform)
+    const onMotion = (e: DeviceMotionEvent) => {
+      const g = e.accelerationIncludingGravity;
+      if (!g || typeof g.x !== "number" || typeof g.y !== "number") return;
+      hasSensorRef.current = true;
+
+      // On mobile browsers: upright portrait has g.y ≈ -9.8; upside-down portrait has g.y ≈ +9.8.
+      // (Some platforms invert the sign convention — combined with screen.orientation & beta below.)
+      if (g.y > 4.2) {
+        applyGravityFlip(true);
+      } else if (g.y < -4.2) {
+        applyGravityFlip(false);
+      }
+
+      // Compute continuous tilt angle relative to Earth gravity
+      const deg = (Math.atan2(g.x, Math.abs(g.y) + 0.001) * 180) / Math.PI;
+      targetTiltRef.current = Math.max(-28, Math.min(28, deg * 0.85));
+    };
+
+    // 2. Orientation fallback (`beta` front/back flip + `gamma` left/right tilt)
     const onOrientation = (e: DeviceOrientationEvent) => {
-      if (typeof e.gamma === "number") {
-        hasGyroRef.current = true;
+      if (typeof e.gamma === "number" && !hasSensorRef.current) {
         const clamped = Math.max(-35, Math.min(35, e.gamma));
         targetTiltRef.current = clamped * 0.72;
       }
-      // Hysteresis detects intentional upside-down phone flip cleanly
-      if (typeof e.beta === "number" && !manualFlipRef.current) {
-        if (!flippedRef.current && Math.abs(e.beta) > 110) {
-          reverseSecRef.current = 0;
-          setReverseSec(0);
-          setFlipped(true);
-        } else if (flippedRef.current && Math.abs(e.beta) < 70) {
-          reverseSecRef.current = 0;
-          setReverseSec(0);
-          setFlipped(false);
+      if (typeof e.beta === "number") {
+        hasSensorRef.current = true;
+        // Portrait upside-down reports beta in [-180, -35] or > 125 depending on device tilt
+        if (e.beta < -35 || Math.abs(e.beta) > 125) {
+          applyGravityFlip(true);
+        } else if (e.beta > 20 && e.beta < 105) {
+          applyGravityFlip(false);
         }
       }
     };
 
+    // 3. Browser screen orientation angle (180° = portrait-secondary upside down)
+    const onScreenOrientation = () => {
+      const angle = window.screen?.orientation?.angle ?? 0;
+      if (angle === 180) applyGravityFlip(true);
+      else if (angle === 0) applyGravityFlip(false);
+    };
+
+    // 4. PC / Laptop gentle pointer tilt fallback (when no physical gyro sensor has reported)
     const onPointerMove = (e: PointerEvent) => {
-      if (hasGyroRef.current || e.pointerType === "touch") return;
+      if (hasSensorRef.current || e.pointerType === "touch") return;
       const nx = e.clientX / Math.max(1, window.innerWidth) - 0.5;
       targetTiltRef.current = Math.max(-18, Math.min(18, nx * 34));
     };
 
     const onLeave = () => {
-      if (!hasGyroRef.current) targetTiltRef.current = 0;
+      if (!hasSensorRef.current) targetTiltRef.current = 0;
     };
 
+    window.addEventListener("devicemotion", onMotion);
     window.addEventListener("deviceorientation", onOrientation);
+    window.screen?.orientation?.addEventListener?.("change", onScreenOrientation);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     document.addEventListener("pointerleave", onLeave);
 
+    onScreenOrientation();
+
     return () => {
+      window.removeEventListener("devicemotion", onMotion);
       window.removeEventListener("deviceorientation", onOrientation);
+      window.screen?.orientation?.removeEventListener?.("change", onScreenOrientation);
       window.removeEventListener("pointermove", onPointerMove);
       document.removeEventListener("pointerleave", onLeave);
     };
   }, []);
 
-  // 60fps damped spring physics for 180° flip rotation, sloshing liquid, and gravity droplets
+  // 60fps damped spring physics: glass rotation (ONLY for manual tap/click), liquid slosh & gravity flow
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let tilt = 0;
     let tiltVel = 0;
-    let flipAngle = 0;
+    let glassAngle = 0;
     let rafId = 0;
     const start = performance.now();
 
@@ -160,15 +211,17 @@ export function LiquidHourglass({
 
     const tick = (now: number) => {
       const t = (now - start) / 1000;
-      const isFlip = flippedRef.current;
+      const gFlip = gravityFlippedRef.current;
+      const tFlip = tapFlippedRef.current;
+      const reversed = gFlip !== tFlip;
 
-      // Smoothly animate glass rotation between 0° (upright) and 180° (flipped)
-      const targetFlip = isFlip ? 180 : 0;
+      // Rotate the SVG ONLY when manually tapped/clicked on screen — NOT when the user physically flips their phone!
+      const targetGlassAngle = tFlip ? 180 : 0;
       if (reduced) {
-        flipAngle = targetFlip;
+        glassAngle = targetGlassAngle;
         tilt = targetTiltRef.current;
       } else {
-        flipAngle += (targetFlip - flipAngle) * 0.14;
+        glassAngle += (targetGlassAngle - glassAngle) * 0.14;
         const force = (targetTiltRef.current - tilt) * 0.085;
         tiltVel = (tiltVel + force) * 0.84;
         tilt += tiltVel;
@@ -176,24 +229,23 @@ export function LiquidHourglass({
 
       glassGroupRef.current?.setAttribute(
         "transform",
-        `rotate(${flipAngle.toFixed(2)} 32 50)`
+        `rotate(${glassAngle.toFixed(2)} 32 50)`
       );
 
-      // Progress p in [0,1]: while flipped, drain backward by reverseSecRef!
-      const effectiveSec = isFlip
+      // Effective progress p in [0, 1] — reverses smoothly every second when upside down
+      const effectiveSec = reversed
         ? Math.max(0, baseSecRef.current - reverseSecRef.current)
         : baseSecRef.current;
       const p = Math.min(1, Math.max(0, effectiveSec / 3600));
 
-      // Meniscus tilt keeps liquid level with real-world gravity even when flipped 180°
-      const worldTilt = isFlip ? -tilt : tilt;
+      const worldTilt = reversed ? -tilt : tilt;
       const slope = Math.tan((worldTilt * Math.PI) / 180) * 19;
       const amp = reduced ? 0 : 1.15 + Math.min(2.6, Math.abs(tiltVel) * 0.45);
 
-      if (!isFlip) {
-        // Upright: liquid collects at bottom of upper bulb (toward y=50) and bottom of lower bulb (toward y=98)
-        const topSurfaceY = 48 - (1 - p) * 35; // 13 full -> 48 empty
-        const botSurfaceY = 90 - p * 35;       // 90 empty -> 55 full
+      if (!reversed) {
+        // Normal gravity (toward local +Y): topClip drains down -> botClip fills up
+        const topSurfaceY = 48 - (1 - p) * 35; // 13 (full) -> 48 (empty)
+        const botSurfaceY = 90 - p * 35;       // 90 (empty) -> 55 (full)
 
         topLiquidRef.current?.setAttribute("d", makeWavePath(topSurfaceY, slope, t * 2.2, 50, amp));
         botLiquidRef.current?.setAttribute("d", makeWavePath(botSurfaceY, slope, t * 2.5 + 1.1, 98, amp));
@@ -213,23 +265,22 @@ export function LiquidHourglass({
         if (streamRef.current) {
           streamRef.current.setAttribute("y1", "50");
           streamRef.current.setAttribute("y2", Math.max(52, botSurfaceY).toFixed(2));
-          streamRef.current.setAttribute("opacity", flowing ? "0.4" : "0");
+          streamRef.current.setAttribute("opacity", flowing ? "0.42" : "0");
         }
       } else {
-        // Flipped 180°: local y=10 is physically BOTTOM, local y=90 is physically TOP!
-        // Lower bulb (now on top) drains back toward local y=50; upper bulb (now on bottom) fills toward local y=10.
-        const oldTopFill = 1 - p; // physically lower bulb filling up
-        const oldBotFill = p;     // physically upper bulb draining down
+        // Reversed gravity (toward local -Y): botClip (physically on top!) drains -> topClip (physically on bottom!) fills!
+        const oldTopFill = 1 - p; // collects toward local y=2 (screen top = Earth bottom when phone flipped!)
+        const oldBotFill = p;     // drains toward local y=50 (neck)
 
-        const topSurfaceY = 10 + oldTopFill * 36; // 10 empty -> 46 full (filled toward y=2)
-        const botSurfaceY = 52 + oldBotFill * 36; // 52 empty -> 88 full (filled toward y=50)
+        const topSurfaceY = 10 + oldTopFill * 36; // 10 empty -> 46 full
+        const botSurfaceY = 52 + oldBotFill * 36; // 52 empty -> 88 full
 
         topLiquidRef.current?.setAttribute("d", makeWavePath(topSurfaceY, slope, t * 2.5 + 0.7, 2, amp));
         botLiquidRef.current?.setAttribute("d", makeWavePath(botSurfaceY, slope, t * 2.2, 50, amp));
         topHighlightRef.current?.setAttribute("d", makeMeniscus(topSurfaceY, slope, t * 2.5 + 0.7, amp));
         botHighlightRef.current?.setAttribute("d", makeMeniscus(botSurfaceY, slope, t * 2.2, amp));
 
-        // Droplets fall downward in world space (from local neck y=50 toward local y=topSurfaceY)
+        // Droplets fall from neck (local y=50) toward local topSurfaceY (physically downward toward Earth!)
         const span = Math.max(8, 50 - topSurfaceY);
         const flowing = p > 0.005;
         if (dropRef.current) {
@@ -243,7 +294,7 @@ export function LiquidHourglass({
         if (streamRef.current) {
           streamRef.current.setAttribute("y1", "50");
           streamRef.current.setAttribute("y2", Math.min(48, topSurfaceY).toFixed(2));
-          streamRef.current.setAttribute("opacity", flowing ? "0.4" : "0");
+          streamRef.current.setAttribute("opacity", flowing ? "0.42" : "0");
         }
       }
 
@@ -256,23 +307,20 @@ export function LiquidHourglass({
     return () => window.cancelAnimationFrame(rafId);
   }, []);
 
-  const handleToggleFlip = () => {
-    // Request iOS 13+ gyroscope permission cleanly on tap if needed
-    const dev = DeviceOrientationEvent as unknown as {
+  const handleTap = () => {
+    // Request iOS 13+ orientation & motion permissions cleanly on tap
+    const devO = DeviceOrientationEvent as unknown as {
       requestPermission?: () => Promise<"granted" | "denied">;
     };
-    if (typeof dev?.requestPermission === "function") {
-      dev.requestPermission().catch(() => {});
-    }
-    manualFlipRef.current = true;
-    setFlipped((prev) => {
-      const next = !prev;
-      reverseSecRef.current = 0;
-      setReverseSec(0);
-      // Allow physical gyro to resume automatically when flipped back upright
-      if (!next) manualFlipRef.current = false;
-      return next;
-    });
+    const devM = DeviceMotionEvent as unknown as {
+      requestPermission?: () => Promise<"granted" | "denied">;
+    };
+    if (typeof devO?.requestPermission === "function") devO.requestPermission().catch(() => {});
+    if (typeof devM?.requestPermission === "function") devM.requestPermission().catch(() => {});
+
+    reverseSecRef.current = 0;
+    setReverseSec(0);
+    setTapFlipped((prev) => !prev);
   };
 
   const minsElapsed = Math.floor(parseHourSeconds(timeLabel) / 60);
@@ -285,16 +333,16 @@ export function LiquidHourglass({
     <div className="flex flex-col items-center justify-center gap-1.5 shrink-0">
       <button
         type="button"
-        onClick={handleToggleFlip}
+        onClick={handleTap}
         title={
-          flipped
-            ? `Reversed: -${reverseSec} sec · tap or turn upright to reset`
-            : `${minsElapsed}m elapsed · resets in ${minsLeft}m · tap or flip phone to reverse`
+          isReversed
+            ? `Reversed: -${reverseSec} sec · rotate upright or tap to restore`
+            : `${minsElapsed}m elapsed · resets in ${minsLeft}m · rotate device or tap to flip`
         }
         aria-label={
-          flipped
-            ? `Flipped hourglass reversing time: minus ${reverseSec} seconds. Tap to turn upright.`
-            : `Hourly liquid hourglass: ${minsElapsed} minutes elapsed, ${minsLeft} minutes until reset. Tap or flip device to reverse.`
+          isReversed
+            ? `Reversed hourglass: minus ${reverseSec} seconds. Liquid pouring back into opposite bulb.`
+            : `Hourly liquid hourglass: ${minsElapsed} minutes elapsed, ${minsLeft} minutes until reset. Rotate device or tap to flip.`
         }
         className="relative w-[84px] h-[138px] sm:w-[96px] sm:h-[158px] xl:w-[112px] xl:h-[184px] p-0 border-0 bg-transparent cursor-pointer focus-visible:outline-2 rounded-[14px] transition-transform duration-200 hover:scale-[1.03] active:scale-[0.98]"
       >
@@ -313,11 +361,9 @@ export function LiquidHourglass({
           </defs>
 
           <g ref={glassGroupRef}>
-            {/* Glass cavity backdrops */}
             <path d="M 14 11 H 50 C 50 28 40 39 34 48 H 30 C 24 39 14 28 14 11 Z" fill={glassFill} />
             <path d="M 30 52 H 34 C 40 61 50 72 50 89 H 14 C 14 72 24 61 30 52 Z" fill={glassFill} />
 
-            {/* Falling stream & droplets shared at neck axis */}
             <line
               ref={streamRef}
               x1="32"
@@ -330,19 +376,16 @@ export function LiquidHourglass({
             <circle ref={dropRef} cx="32" cy="54" r="2.1" fill={accent} />
             <circle ref={drop2Ref} cx="32" cy="68" r="1.5" fill={accent} />
 
-            {/* Upper bulb liquid */}
             <g clipPath={`url(#${topClipId})`}>
               <path ref={topLiquidRef} fill={accent} fillOpacity="0.86" />
               <path ref={topHighlightRef} fill="none" stroke="rgba(255,255,255,0.68)" strokeWidth="1.3" />
             </g>
 
-            {/* Lower bulb liquid */}
             <g clipPath={`url(#${botClipId})`}>
               <path ref={botLiquidRef} fill={accent} fillOpacity="0.9" />
               <path ref={botHighlightRef} fill="none" stroke="rgba(255,255,255,0.68)" strokeWidth="1.3" />
             </g>
 
-            {/* Specular curved glass highlights */}
             <path
               d="M 19 16 C 19 26 23.5 33 27 39"
               fill="none"
@@ -358,7 +401,6 @@ export function LiquidHourglass({
               strokeLinecap="round"
             />
 
-            {/* Outer glass outlines */}
             <path
               d="M 14 11 H 50 C 50 28 40 39 34 48 H 30 C 24 39 14 28 14 11 Z"
               fill="none"
@@ -374,7 +416,6 @@ export function LiquidHourglass({
               strokeLinejoin="round"
             />
 
-            {/* Neck ring */}
             <rect
               x="28"
               y="47.3"
@@ -386,19 +427,17 @@ export function LiquidHourglass({
               strokeWidth="1.25"
             />
 
-            {/* Top & bottom caps */}
             <rect x="9" y="5.5" width="46" height="5.5" rx="2.75" fill={capFill} fillOpacity="0.76" />
             <rect x="9" y="89" width="46" height="5.5" rx="2.75" fill={capFill} fillOpacity="0.76" />
           </g>
         </svg>
       </button>
 
-      {/* Live negative countdown readout when flipped, or subtle interactive hint */}
       <span
         className="text-[0.75rem] font-semibold tabular-nums whitespace-nowrap leading-none"
-        style={{ color: flipped ? accent : muted }}
+        style={{ color: isReversed ? accent : muted }}
       >
-        {flipped ? `-${reverseSec} sec` : "Tap / flip"}
+        {isReversed ? `-${reverseSec} sec` : "Tap / flip"}
       </span>
     </div>
   );
