@@ -19,7 +19,7 @@ type RangeId = "today" | "7d" | "30d" | "90d" | "custom";
 
 interface StatsResponse {
   range: string;
-  storeMode: "local-json" | "firestore";
+  storeMode: "upstash" | "supabase" | "local-json" | "tmp-ephemeral";
   kpis: {
     visitors: number;
     visitorsDelta: number | null;
@@ -343,29 +343,43 @@ export function AdminDashboard({
   };
 
   const handleToggleRead = async (msg: InboxMessage) => {
-    const res = await fetch("/api/admin/messages", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: msg.id, read: !msg.read }),
-    });
-    if (res.ok) {
+    setError("");
+    try {
+      const res = await fetch("/api/admin/messages", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: msg.id, read: !msg.read }),
+      });
+      if (!res.ok) {
+        setError("Could not update message status. Please try refreshing.");
+        return;
+      }
       setMessages((prev) =>
         prev.map((m) => (m.id === msg.id ? { ...m, read: !m.read } : m))
       );
       void loadData();
+    } catch {
+      setError("Network error while updating message.");
     }
   };
 
   const handleDelete = async (id: string) => {
-    const res = await fetch("/api/admin/messages", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
-    });
-    if (res.ok) {
+    setError("");
+    try {
+      const res = await fetch("/api/admin/messages", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      if (!res.ok) {
+        setError("Could not delete message. Please try refreshing.");
+        return;
+      }
       setConfirmDeleteId(null);
       setMessages((prev) => prev.filter((m) => m.id !== id));
       void loadData();
+    } catch {
+      setError("Network error while deleting message.");
     }
   };
 
@@ -479,9 +493,13 @@ export function AdminDashboard({
         <div className="space-y-1">
           <h1 className="t-h2 m-0">Admin dashboard</h1>
           <p className="t-small tone-muted m-0">
-            {stats?.storeMode === "firestore"
-              ? "Connected to Firestore"
-              : "Database not connected — using local JSON storage (.data/portfolio-store.json)"}
+            {stats?.storeMode === "upstash"
+              ? "Connected to Upstash Redis (persistent cloud storage)"
+              : stats?.storeMode === "supabase"
+              ? "Connected to Supabase (persistent cloud database)"
+              : stats?.storeMode === "tmp-ephemeral"
+              ? "Temporary serverless storage (/tmp) — connect Upstash Redis or Supabase in Vercel for permanent messages & analytics"
+              : "Local JSON storage (.data/portfolio-store.json)"}
           </p>
         </div>
 

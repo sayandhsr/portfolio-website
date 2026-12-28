@@ -54,8 +54,8 @@ export function ContactSection() {
     const isCodeAttempt = trimmedMsg.startsWith("#");
 
     // Messages starting with '#' may be submitted without name and email; server decides.
-    if (!isCodeAttempt && (!name.trim() || !email.trim() || trimmedMsg.length < 10)) {
-      setErrorText(PORTFOLIO.contact.errorMessage);
+    if (!isCodeAttempt && (!name.trim() || !email.trim() || trimmedMsg.length < 3)) {
+      setErrorText("Please enter your name, a valid email, and a message.");
       setStatus("error");
       return;
     }
@@ -92,7 +92,7 @@ export function ContactSection() {
             ? res.status === 429
               ? "Too many attempts. Please try again later."
               : "Could not process request."
-            : PORTFOLIO.contact.errorMessage
+            : data.error || PORTFOLIO.contact.errorMessage
         );
         setStatus("error");
         return;

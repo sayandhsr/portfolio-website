@@ -60,7 +60,7 @@ export async function GET(req: Request) {
   const spanMs = Math.max(86_400_000, endMs - startMs);
   const prevStartMs = startMs - spanMs;
 
-  const store = readStore();
+  const store = await readStore();
   const inRange = store.events.filter((e) => {
     const t = new Date(e.timestamp).getTime();
     return t >= startMs && t <= endMs;
@@ -93,7 +93,6 @@ export async function GET(req: Request) {
   const prevCtr =
     prevImpr.length > 0 ? Math.round((prevClicks.length / prevImpr.length) * 1000) / 10 : 0;
 
-  // Daily series
   const dailyMap = new Map<string, { views: number; visitors: Set<string> }>();
   for (const e of curViews) {
     const day = e.timestamp.slice(0, 10);
@@ -110,11 +109,7 @@ export async function GET(req: Request) {
       visitors: slot.visitors.size,
     }));
 
-  // Pages & scroll depth
-  const pageMap = new Map<
-    string,
-    { views: number; times: number[]; maxScroll: number }
-  >();
+  const pageMap = new Map<string, { views: number; times: number[]; maxScroll: number }>();
   for (const e of inRange) {
     const slot = pageMap.get(e.path) ?? { views: 0, times: [], maxScroll: 0 };
     if (e.event === "page_view") slot.views += 1;
@@ -136,7 +131,6 @@ export async function GET(req: Request) {
     }))
     .sort((a, b) => b.views - a.views);
 
-  // Content impressions & opens
   const sectionImpressions = tally(
     curImpr.filter((e) => e.target?.startsWith("section:")).map((e) => e.target || "")
   );
@@ -150,7 +144,6 @@ export async function GET(req: Request) {
     inRange.filter((e) => e.event === "theme_change").map((e) => e.target || "")
   );
 
-  // Clicks + impressions + CTR per target
   const targetStats = new Map<string, { impressions: number; clicks: number }>();
   for (const e of curImpr) {
     const key = e.target || "unknown";
@@ -173,7 +166,6 @@ export async function GET(req: Request) {
     }))
     .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions);
 
-  // Audience breakdown from page_view events
   const audienceSource = curViews.length > 0 ? curViews : inRange;
   const audience = {
     referrers: tally(audienceSource.map((e) => e.referrer)),
@@ -182,36 +174,39 @@ export async function GET(req: Request) {
     browsers: tally(audienceSource.map((e) => e.browser)),
   };
 
-  return NextResponse.json({
-    range: label,
-    storeMode: getStoreMode(),
-    kpis: {
-      visitors: curVisitors,
-      visitorsDelta: pctDelta(curVisitors, prevVisitors),
-      pageViews: curViews.length,
-      pageViewsDelta: pctDelta(curViews.length, prevViews.length),
-      impressions: curImpr.length,
-      impressionsDelta: pctDelta(curImpr.length, prevImpr.length),
-      clicks: curClicks.length,
-      clicksDelta: pctDelta(curClicks.length, prevClicks.length),
-      ctr,
-      ctrDelta: prevCtr > 0 ? Math.round((ctr - prevCtr) * 10) / 10 : null,
-      avgSessionSec: avgSession(inRange),
-      avgSessionDelta: pctDelta(avgSession(inRange), avgSession(inPrev)),
-      messages: curMessages.length,
-      messagesDelta: pctDelta(curMessages.length, prevMessages.length),
-      unreadMessages,
+  return NextResponse.json(
+    {
+      range: label,
+      storeMode: getStoreMode(),
+      kpis: {
+        visitors: curVisitors,
+        visitorsDelta: pctDelta(curVisitors, prevVisitors),
+        pageViews: curViews.length,
+        pageViewsDelta: pctDelta(curViews.length, prevViews.length),
+        impressions: curImpr.length,
+        impressionsDelta: pctDelta(curImpr.length, prevImpr.length),
+        clicks: curClicks.length,
+        clicksDelta: pctDelta(curClicks.length, prevClicks.length),
+        ctr,
+        ctrDelta: prevCtr > 0 ? Math.round((ctr - prevCtr) * 10) / 10 : null,
+        avgSessionSec: avgSession(inRange),
+        avgSessionDelta: pctDelta(avgSession(inRange), avgSession(inPrev)),
+        messages: curMessages.length,
+        messagesDelta: pctDelta(curMessages.length, prevMessages.length),
+        unreadMessages,
+      },
+      daily,
+      pages,
+      content: {
+        sections: sectionImpressions,
+        projects: projectOpens,
+        photos: photoViews,
+        themes: themeChanges,
+      },
+      clicks,
+      audience,
+      logins: store.logins,
     },
-    daily,
-    pages,
-    content: {
-      sections: sectionImpressions,
-      projects: projectOpens,
-      photos: photoViews,
-      themes: themeChanges,
-    },
-    clicks,
-    audience,
-    logins: store.logins,
-  });
+    { headers: { "Cache-Control": "no-store" } }
+  );
 }

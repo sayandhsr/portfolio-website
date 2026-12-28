@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { appendEvent, hashDailyVisitor } from "@/lib/store";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
-import { isDeviceTrusted } from "@/lib/adminAuth";
 
 const trackSchema = z.object({
   event: z.enum([
@@ -42,14 +41,9 @@ export async function POST(req: Request) {
   const ua = req.headers.get("user-agent") || "";
   if (isBot(ua)) return new Response(null, { status: 204 });
 
-  // Do not track admin paths or trusted admin devices
   const ip = getClientIp(req);
-  const limit = checkRateLimit(`track:${ip}`, 120, 60_000);
+  const limit = checkRateLimit(`track:${ip}`, 180, 60_000);
   if (!limit.allowed) return new Response(null, { status: 429 });
-
-  if (await isDeviceTrusted()) {
-    return new Response(null, { status: 204 });
-  }
 
   let body: unknown;
   try {
@@ -78,7 +72,7 @@ export async function POST(req: Request) {
 
   const country = req.headers.get("x-vercel-ip-country") || "Local";
 
-  appendEvent({
+  await appendEvent({
     event: parsed.data.event,
     target: parsed.data.target,
     path: parsed.data.path,

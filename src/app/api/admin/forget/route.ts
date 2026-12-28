@@ -6,7 +6,7 @@ export async function POST(req: Request) {
   const country = req.headers.get("x-vercel-ip-country") || "Local";
   const ua = req.headers.get("user-agent") || "Unknown";
 
-  appendLoginLog({ result: "forget", device: ua.slice(0, 60), country });
+  await appendLoginLog({ result: "forget", device: ua.slice(0, 60), country });
 
   const res = NextResponse.json({ ok: true });
   res.cookies.set(SESSION_COOKIE, "", cookieOptions(0));

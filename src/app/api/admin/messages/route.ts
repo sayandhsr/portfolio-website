@@ -16,8 +16,11 @@ export async function GET() {
   if (!(await isSessionAuthenticated())) {
     return NextResponse.json({ error: "Unauthorised." }, { status: 401 });
   }
-  const store = readStore();
-  return NextResponse.json({ messages: store.messages });
+  const store = await readStore();
+  return NextResponse.json(
+    { messages: store.messages },
+    { headers: { "Cache-Control": "no-store" } }
+  );
 }
 
 export async function PATCH(req: Request) {
@@ -34,7 +37,7 @@ export async function PATCH(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid parameters." }, { status: 400 });
   }
-  const ok = toggleMessageRead(parsed.data.id, parsed.data.read);
+  const ok = await toggleMessageRead(parsed.data.id, parsed.data.read);
   if (!ok) {
     return NextResponse.json({ error: "Message not found." }, { status: 404 });
   }
@@ -55,7 +58,7 @@ export async function DELETE(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid parameters." }, { status: 400 });
   }
-  const ok = deleteMessage(parsed.data.id);
+  const ok = await deleteMessage(parsed.data.id);
   if (!ok) {
     return NextResponse.json({ error: "Message not found." }, { status: 404 });
   }
